@@ -1,0 +1,91 @@
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+[xX]64/
+[xX]86/
+[Bb]uild/
+[bB]in/
+[oO]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio files
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.cache
+*.pdb
+*.ipch
+*.aps
+*.ncb
+*.opensdf
+*.sdf
+*.cachefile
+*.VC.db
+*.VC.VC.opendb
+
+# Rider / ReSharper
+.idea/
+*.DotSettings.user
+_ReSharper.Caches/
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.assets.json
+
+# ASP.NET / .NET
+*.dll
+*.exe
+*.apphost
+*.deps.json
+*.runtimeconfig*
+*.staticwebassets.runtime.json
+*.generated.cs
+*.g.cs
+*.g.i.cs
+
+# Publish output
+publish/
+artifacts/
+
+# Docker
+**/*.tar
+**/*.container
+**/docker-compose.override.yml
+
+# OS generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Test results
+TestResults/
+coverage*/
+*.trx
+
+# Local environment & Secrets
+.env
+.env.*
+secrets.json
+appsettings.Local.json
+
+# Node / frontend (if present in repo)
+node_modules/
+npm-debug.log*
+
+# Misc
+*.orig
+*.rej
+*.bak
+*.tmp
