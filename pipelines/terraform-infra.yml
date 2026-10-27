@@ -1,0 +1,26 @@
+# Plans and applies infra (geo-replicated ACR, push identity, app service connection and pipeline).
+# The pipeline definition is created by infra/bootstrap/pipelines.tf.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - infra
+      - pipelines/terraform-infra.yml
+      - pipelines/templates
+    exclude:
+      - infra/bootstrap
+      - infra/README.md
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - template: templates/terraform.yml
+    parameters:
+      workingDirectory: infra
+      environment: terraform-infra

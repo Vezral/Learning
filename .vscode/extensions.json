@@ -3,6 +3,8 @@
     "ms-dotnettools.csdevkit",
     "ms-azuretools.vscode-containers",
     "docker.docker",
-    "humao.rest-client"
+    "humao.rest-client",
+    "hashicorp.terraform",
+    "ms-azure-devops.azure-pipelines"
   ]
 }

@@ -1,0 +1,53 @@
+data "azurerm_client_config" "current" {}
+
+data "azurerm_subscription" "current" {}
+
+resource "random_string" "suffix" {
+  length  = 6
+  special = false
+  upper   = false
+}
+
+resource "azurerm_resource_group" "this" {
+  name     = "rg-${var.prefix}"
+  location = var.primary_location
+}
+
+# Pushed to once (home region); ACR replicates images to every replica region automatically.
+resource "azurerm_container_registry" "this" {
+  name                    = "acr${var.prefix}${random_string.suffix.result}"
+  resource_group_name     = azurerm_resource_group.this.name
+  location                = azurerm_resource_group.this.location
+  sku                     = var.acr_sku
+  admin_enabled           = false
+  zone_redundancy_enabled = var.acr_sku == "Premium"
+
+  dynamic "georeplications" {
+    for_each = toset(var.replica_locations)
+
+    content {
+      location                = georeplications.value
+      zone_redundancy_enabled = true
+    }
+  }
+}
+
+# Identity the app pipeline pushes images as, via workload identity federation (no secrets).
+resource "azurerm_user_assigned_identity" "acr_push" {
+  name                = "id-${var.prefix}-acrpush"
+  resource_group_name = azurerm_resource_group.this.name
+  location            = azurerm_resource_group.this.location
+}
+
+resource "azurerm_role_assignment" "acr_push" {
+  scope                = azurerm_container_registry.this.id
+  role_definition_name = "AcrPush"
+  principal_id         = azurerm_user_assigned_identity.acr_push.principal_id
+}
+
+# `az acr login --name` resolves the registry through ARM, which needs read access.
+resource "azurerm_role_assignment" "acr_reader" {
+  scope                = azurerm_container_registry.this.id
+  role_definition_name = "Reader"
+  principal_id         = azurerm_user_assigned_identity.acr_push.principal_id
+}

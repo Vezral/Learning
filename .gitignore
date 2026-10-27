@@ -92,3 +92,17 @@ npm-debug.log*
 *.rej
 *.bak
 *.tmp
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+!*.tfvars.example
+!*.auto.tfvars
+backend.hcl
+*_override.tf
+tfplan

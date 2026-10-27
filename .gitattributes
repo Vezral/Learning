@@ -1,0 +1,14 @@
+# Normalize to LF in the repo and in working copies, regardless of core.autocrlf.
+# Pipelines and Docker builds run on Linux, where CRLF breaks shell scripts.
+* text=auto eol=lf
+
+# Windows-only files keep CRLF.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.zip  binary

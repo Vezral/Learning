@@ -1,0 +1,56 @@
+# Runs `terraform init` followed by `script` in a stack, signed in through the Terraform service connection.
+# Both providers and the azurerm backend authenticate with OIDC (workload identity federation) — no secrets.
+
+parameters:
+  - name: name
+    type: string
+  - name: displayName
+    type: string
+  - name: workingDirectory
+    type: string
+  - name: script
+    type: string
+  - name: serviceConnection
+    type: string
+    default: sc-learning-terraform # must match azuredevops_serviceendpoint_azurerm.terraform
+  - name: terraformVersion
+    type: string
+    default: 1.16.6
+
+steps:
+  - bash: |
+      set -euo pipefail
+      version='${{ parameters.terraformVersion }}'
+      base="https://releases.hashicorp.com/terraform/$version"
+      cd "$(Agent.TempDirectory)"
+      curl -fsSLO "$base/terraform_${version}_linux_amd64.zip"
+      curl -fsSLO "$base/terraform_${version}_SHA256SUMS"
+      grep "terraform_${version}_linux_amd64.zip" "terraform_${version}_SHA256SUMS" | sha256sum --check -
+      unzip -o -q "terraform_${version}_linux_amd64.zip" -d "$(Agent.ToolsDirectory)/terraform"
+      echo "##vso[task.prependpath]$(Agent.ToolsDirectory)/terraform"
+    displayName: Install Terraform ${{ parameters.terraformVersion }}
+
+  - task: AzureCLI@2
+    name: ${{ parameters.name }}
+    displayName: ${{ parameters.displayName }}
+    inputs:
+      azureSubscription: ${{ parameters.serviceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true
+      workingDirectory: ${{ parameters.workingDirectory }}
+      inlineScript: |
+        set -euo pipefail
+        export ARM_USE_OIDC=true
+        export ARM_CLIENT_ID="$servicePrincipalId"
+        export ARM_TENANT_ID="$tenantId"
+        export ARM_SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
+        terraform init -input=false -lockfile=readonly \
+          -backend-config="resource_group_name=$(backendResourceGroup)" \
+          -backend-config="storage_account_name=$(backendStorageAccount)" \
+          -backend-config="container_name=$(backendContainer)"
+        ${{ parameters.script }}
+    env:
+      ARM_OIDC_AZURE_SERVICE_CONNECTION_ID: $(terraformServiceConnectionId)
+      ARM_ADO_PIPELINE_SERVICE_CONNECTION_ID: $(terraformServiceConnectionId)
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)

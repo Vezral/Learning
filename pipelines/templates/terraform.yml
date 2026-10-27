@@ -1,0 +1,57 @@
+# Plan → (approval) → Apply for one Terraform stack. Every apply is recorded as a deployment on `environment`,
+# so the Environments page shows when each stack was last applied and by which run.
+
+parameters:
+  - name: workingDirectory
+    type: string
+  - name: environment
+    type: string
+
+stages:
+  - stage: Plan
+    jobs:
+      - job: Plan
+        steps:
+          - checkout: self
+
+          - template: terraform-step.yml
+            parameters:
+              name: plan
+              displayName: Terraform plan
+              workingDirectory: ${{ parameters.workingDirectory }}
+              script: |
+                set +e
+                terraform plan -input=false -out=tfplan -detailed-exitcode
+                code=$?
+                set -e
+                if [ "$code" -eq 1 ]; then exit 1; fi
+                if [ "$code" -eq 2 ]; then changes=true; else changes=false; fi
+                echo "##vso[task.setvariable variable=hasChanges;isOutput=true]$changes"
+
+          - publish: ${{ parameters.workingDirectory }}/tfplan
+            artifact: tfplan
+            displayName: Publish plan
+            condition: and(succeeded(), eq(variables['plan.hasChanges'], 'true'))
+
+  # Skipped when the plan has no changes, so the environment history only shows real applies.
+  - stage: Apply
+    dependsOn: Plan
+    condition: and(succeeded(), eq(dependencies.Plan.outputs['Plan.plan.hasChanges'], 'true'))
+    jobs:
+      - deployment: Apply
+        environment: ${{ parameters.environment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - download: current
+                  artifact: tfplan
+
+                - template: terraform-step.yml
+                  parameters:
+                    name: apply
+                    displayName: Terraform apply
+                    workingDirectory: ${{ parameters.workingDirectory }}
+                    script: terraform apply -input=false "$(Pipeline.Workspace)/tfplan/tfplan"

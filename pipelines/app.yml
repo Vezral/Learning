@@ -1,0 +1,41 @@
+# Builds the Api image and pushes it to ACR on every update to main. ACR geo-replication copies it to every
+# replica region, so there is a single push.
+# The pipeline definition, service connection and `acrName` variable are created by Terraform (infra/devops.tf).
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    exclude:
+      - infra
+      - pipelines/terraform-infra.yml
+      - pipelines/templates
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  serviceConnection: sc-learning-acr # must match azuredevops_serviceendpoint_azurerm.acr
+  imageRepository: api
+  tag: $(Build.BuildId)
+
+steps:
+  - task: AzureCLI@2
+    displayName: Build and push image
+    inputs:
+      azureSubscription: ${{ variables.serviceConnection }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        az acr login --name "$(acrName)"
+        server=$(az acr show --name "$(acrName)" --query loginServer --output tsv)
+        docker build \
+          --file Api/Dockerfile \
+          --tag "$server/$(imageRepository):$(tag)" \
+          --tag "$server/$(imageRepository):latest" \
+          .
+        docker push --all-tags "$server/$(imageRepository)"
