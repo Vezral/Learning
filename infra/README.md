@@ -3,7 +3,7 @@
 | Stack | Contains | State key | Pipeline |
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account, Azure roles for the Terraform identity, `terraform-infra` environment, approval and pipeline | `bootstrap.tfstate` | none — **run locally** |
-| `.` | Premium ACR (`eastus2`, geo-replicated to `southeastasia`), push identity + `sc-learning-acr`, `api-build-push` pipeline | `learning.tfstate` | `terraform-infra` |
+| `.` | Shared Basic ACR (`eastus2`), push identity + `sc-learning-acr`, `api-build-push` pipeline | `learning.tfstate` | `terraform-infra` |
 
 All global resources live in **eastus2**.
 
@@ -18,8 +18,8 @@ Highest-level identities and groups (the admin group, the Terraform identity and
 **click-ops by design**, and bootstrap only references them by object ID or name. Restricted identities, such as the ACR
 push identity, are created by the `infra` stack (see `CLAUDE.md`).
 
-Premium ACR is billed per region per day (home + each replica). Remove the replica or drop to `Standard` (no
-replicas) if cost matters more than the exercise.
+The ACR is Basic (cheapest tier, no geo-replication). Workloads outside eastus2 pull cross-region. To geo-replicate
+later, set `acr_sku = "Premium"` and `replica_locations` in `variables.tf`.
 
 ## Click-ops (one-off, before the first bootstrap)
 
@@ -97,7 +97,7 @@ rm terraform.tfstate terraform.tfstate.backup
 Check the result:
 
 ```sh
-az acr replication list --registry <acr-name> --output table   # eastus2 + southeastasia, Succeeded
+az acr show --name <acr-name> --query "{sku:sku.name, location:location}" -o table   # Basic, eastus2
 az acr repository show-tags --name <acr-name> --repository api
 ```
 

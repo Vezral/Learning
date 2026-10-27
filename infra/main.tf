@@ -13,7 +13,8 @@ resource "azurerm_resource_group" "this" {
   location = var.primary_location
 }
 
-# Pushed to once (home region); ACR replicates images to every replica region automatically.
+# Single registry shared by all environments and regions. Without replicas, workloads in other regions pull
+# cross-region from eastus2. Set replica_locations (and acr_sku = "Premium") to geo-replicate instead.
 resource "azurerm_container_registry" "this" {
   name                    = "acr${var.prefix}${random_string.suffix.result}"
   resource_group_name     = azurerm_resource_group.this.name

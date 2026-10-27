@@ -5,9 +5,9 @@ variable "primary_location" {
 }
 
 variable "replica_locations" {
-  description = "Additional regions the ACR is geo-replicated to."
+  description = "Additional regions the ACR is geo-replicated to (requires Premium). Empty: other regions pull cross-region."
   type        = list(string)
-  default     = ["southeastasia"]
+  default     = []
 
   validation {
     condition     = !contains(var.replica_locations, var.primary_location)
@@ -22,9 +22,9 @@ variable "prefix" {
 }
 
 variable "acr_sku" {
-  description = "Container registry SKU. Geo-replication requires Premium."
+  description = "Container registry SKU: Basic, Standard or Premium. Geo-replication requires Premium."
   type        = string
-  default     = "Premium"
+  default     = "Basic"
 
   validation {
     condition     = var.acr_sku == "Premium" || length(var.replica_locations) == 0

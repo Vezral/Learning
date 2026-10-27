@@ -25,15 +25,26 @@ production-grade approach over the quick one:
 
 ## Regions
 
-- `eastus2` — primary region for **all global resources** (state store, identities, resource groups, ACR home).
-- `southeastasia` — secondary region; currently an ACR geo-replica.
+- `eastus2` — primary region for **all global/shared resources** (state store, identities, resource groups, the
+  single shared Basic ACR).
+- `southeastasia` — secondary region. No resources yet; workloads there will pull images cross-region from eastus2.
+
+## Target environments (not built yet — next phase, with Azure Container Apps)
+
+- **test** and **prod**, each in its **own subscription**, each with Container Apps in **eastus2 and southeastasia**.
+- The current subscription is the **shared (platform) subscription**: state store, bootstrap, Terraform/pipeline
+  identities' Azure roles and the shared ACR. Test and prod subscriptions hold only their own workloads.
+- One shared ACR (shared subscription, eastus2) for all environments: build once, deploy the same immutable
+  `<BuildId>` tag to test, then to prod after approval. No geo-replication, no global front door.
+- Per-environment Terraform identity scoped to its subscription (click-ops, bootstrap level); per-environment
+  `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments for gates and deployment history.
 
 ## Layout
 
 - `Api/` — ASP.NET Core (.NET 10) API; `Api/Dockerfile` builds with the repo root as context.
 - `infra/bootstrap/` — state store, Azure roles for the (click-ops) Terraform identity, `terraform-infra`
   pipeline/environment/approval. Applied locally only.
-- `infra/` — geo-replicated Premium ACR, push identity, app service connection and pipeline.
+- `infra/` — shared Basic ACR (eastus2), push identity, app service connection and pipeline.
 - `pipelines/app.yml` — builds and pushes the API image to ACR on every update to `main`.
 - `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (via `pipelines/templates/`).
 
