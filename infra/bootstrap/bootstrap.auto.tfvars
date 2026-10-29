@@ -9,4 +9,4 @@ admin_group_object_id = "2d9ea571-e663-4f29-9d0d-b4729e4e7633"
 
 # Service principal behind the sc-learning-terraform service connection (created click-ops, see infra/README.md):
 # az ad sp show --id <service connection's Service Principal Id> --query id -o tsv
-terraform_principal_object_id = "93f0d311-381e-4007-9994-13bcec14278c"
+terraform_principal_object_id = "f920c347-7802-4651-9201-57e3ecb88886"

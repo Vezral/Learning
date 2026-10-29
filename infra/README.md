@@ -74,9 +74,13 @@ Project Collection Administrator in Azure DevOps.
 
 3. **Azure DevOps access** — *Organization settings → Users*:
    - **Add users** → the `sc-learning-terraform` service principal → Access level **Basic** → project **Learning** →
-     group **Endpoint Creators**. That is all it needs to create `sc-learning-build`. It becomes that connection's
-     administrator, so it can also update and delete it. If an apply fails with a permission error on the
-     connection, use **Project Administrators** instead.
+     group **Endpoint Creators** (a built-in project group). That is all it needs to create `sc-learning-build`. It
+     becomes that connection's administrator, so it can also update and delete it, but no other connection.
+     - If the dialog's group picker doesn't offer Endpoint Creators, pick **Readers** there. Then add the service
+       principal under *Project settings → Permissions → Endpoint Creators → Members → Add*.
+     - Avoid **Contributors**: it also includes Endpoint Creators by default, but adds rights to code, work items
+       and pipelines that Terraform doesn't need.
+     - If an apply still fails with a permission error on the connection, use **Project Administrators** instead.
    - **Group rules → Add group rule** → `sg-learning-terraform-admins` → Access level **Basic** → project **Learning**
      → group **Project Administrators**.
 
