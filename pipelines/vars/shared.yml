@@ -5,14 +5,14 @@
 variables:
   # State store: terraform -chdir=infra/bootstrap output
   backendResourceGroup: rg-learning-tfstate
-  backendStorageAccount: stlearningtfstatexxxxxx
+  backendStorageAccount: stlearningtfstatebkiu2t
   backendContainer: tfstate
 
   # Service connections. The names are used at compile time (azureSubscription).
   # sc-learning-terraform is created by hand; its ID: open it in Project settings → Service connections, the URL ends
   # in resourceId=<id>.
   terraformServiceConnection: sc-learning-terraform
-  terraformServiceConnectionId: 00000000-0000-0000-0000-000000000000
+  terraformServiceConnectionId: 9858def8-81dd-41ac-973a-4a739161f040
   # Created by Terraform (infra/devops.tf).
   buildServiceConnection: sc-learning-build
 
