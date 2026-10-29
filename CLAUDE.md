@@ -7,22 +7,34 @@ approach over the quick one, but **prefer what most organisations actually do ov
 setting that is rarely changed and easy to do in the portal is set up by hand and documented, not automated for its own
 sake.
 
-- **Terraform manages Azure only.** It defines resources, role assignments and the restricted identities.
-- **Azure DevOps is set up by hand, once.** Pipelines (registered from the YAML in `pipelines/`), environments,
-  approvals and checks, and service connections are created in the portal by following `infra/README.md`. There is
-  no `azuredevops` Terraform provider.
+- **Terraform manages Azure**: resources, role assignments and the restricted identities.
+- **Azure DevOps is mostly set up by hand, once.** Pipelines (registered from the YAML in `pipelines/`), environments,
+  approvals and checks, and the Terraform identity's own `sc-learning-terraform` connection are created in the portal
+  by following `infra/README.md`.
+- **Exception: a restricted identity's service connection is created by Terraform** (`infra/devops.tf`, `azuredevops`
+  provider) together with the identity and its federated credential. The connection's issuer/subject feed the
+  credential directly, so one apply sets up the whole trust with no manual hand-off. The Terraform identity is only
+  an *Endpoint Creator* in Azure DevOps. Pipeline permissions on those connections are still granted by hand
+  (*Permit* on first run).
+- **Why pipelines, environments and approvals are not in Terraform:** they change rarely, and whatever applies them
+  can edit approvals, including prod's. Automating them would need its own gated pipeline, identity and state (the
+  platform-team "devops stack" pattern). Not worth it for one repo; revisit only if this grows to many repos/teams.
 - **Pipeline logic and pipeline values live in YAML.** Values that come from Azure (state store names, ACR name,
   service connection names and ID) go in committed **variable templates** in `pipelines/vars/` (`shared.yml` now,
   `test.yml` / `prod.yml` per environment later). They are copied by hand from `terraform output` or the portal and
   reviewed in PRs. Unlike variable groups, they are available at compile time (`${{ variables.x }}`), so they can
   set `azureSubscription` and `environment`. Variable groups are only for secrets (none today).
 - **Identities, groups and secrets are split by privilege:**
-  - **Highest-level → click-ops.** The admin group and the Terraform pipeline identity (`sc-learning-terraform`) sit at
-    the bootstrap level. Terraform only *references* them (object IDs in tfvars) and assigns Azure roles to them.
-  - **Restricted → Terraform.** Narrowly scoped identities that the Terraform identity is allowed to grant (e.g. the
-    ACR push identity with `AcrPush`, and its federated credential) are created by the `infra` stack. The Terraform
-    identity can only assign the roles allowed by its RBAC condition (`infra/bootstrap/terraform-identity.tf`), so it
-    can never create something more privileged than itself.
+  - **Highest-level → click-ops.** The admin group and the Terraform pipeline identity (`sc-learning-terraform`) and
+    their Azure DevOps memberships sit at the bootstrap level. Terraform only *references* them (object IDs in
+    tfvars) and assigns Azure roles to them.
+  - **Restricted → Terraform.** Narrowly scoped identities that the Terraform identity is allowed to grant are
+    created by the `infra` stack, e.g. the build identity (`AcrPush` on the ACR), its federated credential and its
+    `sc-learning-build` service connection. The Terraform identity can only assign the roles allowed by its RBAC
+    condition (`infra/bootstrap/terraform-identity.tf`), so it can never create something more privileged than itself.
+  - **One identity and service connection per job and environment, named after the job, not the resource**
+    (`sc-learning-build` pushes images; later `sc-learning-deploy-test` / `-prod` deploy Container Apps). Container
+    Apps pull images with their own managed identity (`AcrPull`), not a service connection.
 - Every manual step is documented in `infra/README.md`, in the order it has to be done.
 - **`infra` runs through Azure Pipelines** (`terraform-infra`) so every apply leaves a history (pipeline runs +
   Environment deployments). Local `infra` runs are break-glass only.
@@ -58,7 +70,8 @@ sake.
 
 - `Api/` — ASP.NET Core (.NET 10) API; `Api/Dockerfile` builds with the repo root as context.
 - `infra/bootstrap/` — state store and Azure roles for the (click-ops) Terraform identity. Applied locally only.
-- `infra/` — shared Basic ACR (eastus2) and the push identity with its federated credential.
+- `infra/` — shared Basic ACR (eastus2), the build identity with its federated credential, and its `sc-learning-build`
+  service connection (`devops.tf`).
 - `pipelines/app.yml` — builds and pushes the API image (`api:<BuildId>` + `latest`) to the shared ACR when image
   inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `app.yml`, `pipelines/vars/`); include-list
   trigger.
@@ -69,9 +82,9 @@ See `infra/README.md` for the runbook.
 
 ## Status
 
-- **Torn down; rebuilding.** Azure DevOps management was moved out of Terraform, and the ACR, push identity and Azure
-  DevOps pipelines and environments were deleted. Click-ops and bootstrap (README steps 1–2) are redone; state store
-  is `stlearningtfstatep2g6zn`. Next: README step 3 (`terraform-infra`), then step 4 (`api-build-push`).
+- **Torn down; rebuilding from scratch.** Everything (Azure resources, Entra identities, Azure DevOps pipelines,
+  environments and service connections) was deleted. Next: follow `infra/README.md` from step 1. The object IDs in
+  `bootstrap.auto.tfvars` and the placeholders in `pipelines/vars/shared.yml` must be refilled along the way.
 - **Next after that:** the test/prod phase above — per-environment resource groups and Terraform identities
   (bootstrap + click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages
   per environment with approvals for prod.

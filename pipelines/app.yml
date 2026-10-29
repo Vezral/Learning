@@ -1,6 +1,7 @@
 # Builds the Api image and pushes it to the shared ACR on every update to main. Build once: every environment and
 # region deploys the same immutable <BuildId> tag.
-# The pipeline and the sc-learning-acr service connection are set up by hand (infra/README.md).
+# The pipeline is set up by hand (infra/README.md); the sc-learning-build service connection is created by Terraform
+# (infra/devops.tf).
 
 trigger:
   branches:
@@ -21,7 +22,7 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  - template: vars/shared.yml # acrName, acrServiceConnection
+  - template: vars/shared.yml # acrName, buildServiceConnection
   - name: imageRepository
     value: api
   - name: tag
@@ -31,7 +32,7 @@ steps:
   - task: AzureCLI@2
     displayName: Build and push image
     inputs:
-      azureSubscription: ${{ variables.acrServiceConnection }}
+      azureSubscription: ${{ variables.buildServiceConnection }}
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |

@@ -5,14 +5,16 @@
 variables:
   # State store: terraform -chdir=infra/bootstrap output
   backendResourceGroup: rg-learning-tfstate
-  backendStorageAccount: stlearningtfstatep2g6zn
+  backendStorageAccount: stlearningtfstatexxxxxx
   backendContainer: tfstate
 
-  # Service connections, created by hand. The names are used at compile time (azureSubscription).
+  # Service connections. The names are used at compile time (azureSubscription).
+  # sc-learning-terraform is created by hand; its ID: open it in Project settings → Service connections, the URL ends
+  # in resourceId=<id>.
   terraformServiceConnection: sc-learning-terraform
-  # ID of sc-learning-terraform: open it in Project settings → Service connections; the URL ends in resourceId=<id>.
-  terraformServiceConnectionId: 506c7445-1113-43e2-898e-23e8645374af
-  acrServiceConnection: sc-learning-acr
+  terraformServiceConnectionId: 00000000-0000-0000-0000-000000000000
+  # Created by Terraform (infra/devops.tf).
+  buildServiceConnection: sc-learning-build
 
   # Shared ACR: terraform -chdir=infra output -raw acr_name (after the first terraform-infra apply).
   acrName: acrlearningxxxxxx

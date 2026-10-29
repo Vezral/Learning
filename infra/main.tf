@@ -30,33 +30,30 @@ resource "azurerm_container_registry" "this" {
 }
 
 # Identity the app pipeline pushes images as, via workload identity federation (no secrets).
-resource "azurerm_user_assigned_identity" "acr_push" {
-  name                = "id-${var.prefix}-acrpush"
+resource "azurerm_user_assigned_identity" "build" {
+  name                = "id-${var.prefix}-build"
   resource_group_name = azurerm_resource_group.this.name
   location            = azurerm_resource_group.this.location
 }
 
-# Trusts tokens Azure DevOps issues for the sc-<prefix>-acr service connection (created by hand, see README.md).
-# Skipped until the connection exists and its issuer/subject are in infra.auto.tfvars.
-resource "azurerm_federated_identity_credential" "acr_push" {
-  count = var.acr_push_federation == null ? 0 : 1
-
-  name                      = "ado-sc-${var.prefix}-acr"
-  user_assigned_identity_id = azurerm_user_assigned_identity.acr_push.id
+# Trusts tokens Azure DevOps issues for the sc-<prefix>-build service connection (devops.tf).
+resource "azurerm_federated_identity_credential" "build" {
+  name                      = "ado-sc-${var.prefix}-build"
+  user_assigned_identity_id = azurerm_user_assigned_identity.build.id
   audience                  = ["api://AzureADTokenExchange"]
-  issuer                    = var.acr_push_federation.issuer
-  subject                   = var.acr_push_federation.subject
+  issuer                    = azuredevops_serviceendpoint_azurerm.build.workload_identity_federation_issuer
+  subject                   = azuredevops_serviceendpoint_azurerm.build.workload_identity_federation_subject
 }
 
 resource "azurerm_role_assignment" "acr_push" {
   scope                = azurerm_container_registry.this.id
   role_definition_name = "AcrPush"
-  principal_id         = azurerm_user_assigned_identity.acr_push.principal_id
+  principal_id         = azurerm_user_assigned_identity.build.principal_id
 }
 
 # `az acr login --name` resolves the registry through ARM, which needs read access.
 resource "azurerm_role_assignment" "acr_reader" {
   scope                = azurerm_container_registry.this.id
   role_definition_name = "Reader"
-  principal_id         = azurerm_user_assigned_identity.acr_push.principal_id
+  principal_id         = azurerm_user_assigned_identity.build.principal_id
 }

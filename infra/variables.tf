@@ -32,11 +32,14 @@ variable "acr_sku" {
   }
 }
 
-variable "acr_push_federation" {
-  description = "Issuer and subject identifier shown on the sc-<prefix>-acr service connection (created by hand). Null: no federated credential yet."
-  type = object({
-    issuer  = string
-    subject = string
-  })
-  default = null
+variable "ado_org_url" {
+  description = "Azure DevOps organization URL."
+  type        = string
+  default     = "https://dev.azure.com/kimseangtancs"
+}
+
+variable "ado_project_name" {
+  description = "Azure DevOps project that holds the service connections."
+  type        = string
+  default     = "Learning"
 }

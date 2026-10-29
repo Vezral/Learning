@@ -1,5 +1,6 @@
 # Runs `terraform init` followed by `script` in a stack, signed in through the Terraform service connection.
-# The azurerm provider and backend authenticate with OIDC (workload identity federation) — no secrets.
+# The azurerm and azuredevops providers and the azurerm backend authenticate with OIDC (workload identity federation)
+# — no secrets.
 # The backend* and terraformServiceConnectionId variables come from the pipeline's variable template (../vars/).
 
 parameters:

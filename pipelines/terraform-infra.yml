@@ -1,4 +1,4 @@
-# Plans and applies infra (shared ACR and push identity).
+# Plans and applies infra (shared ACR, build identity and its service connection).
 # The pipeline and the terraform-infra environment + approval are set up by hand (infra/README.md).
 
 trigger:
