@@ -1,4 +1,4 @@
-# Copy these into ../backend.hcl and the vg-<prefix>-terraform variable group (see ../README.md).
+# Copy these into ../backend.hcl and pipelines/vars/shared.yml (see ../README.md).
 
 output "resource_group_name" {
   value = azurerm_resource_group.tfstate.name

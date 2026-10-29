@@ -1,7 +1,6 @@
 # Builds the Api image and pushes it to the shared ACR on every update to main. Build once: every environment and
 # region deploys the same immutable <BuildId> tag.
-# The pipeline, the sc-learning-acr service connection and the vg-learning-app variable group are set up by hand
-# (infra/README.md).
+# The pipeline and the sc-learning-acr service connection are set up by hand (infra/README.md).
 
 trigger:
   branches:
@@ -14,6 +13,7 @@ trigger:
       - .dockerignore
       - Learning.slnx
       - pipelines/app.yml
+      - pipelines/vars
 
 pr: none
 
@@ -21,9 +21,7 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  - group: vg-learning-app # acrName
-  - name: serviceConnection
-    value: sc-learning-acr # must match the service connection created by hand
+  - template: vars/shared.yml # acrName, acrServiceConnection
   - name: imageRepository
     value: api
   - name: tag
@@ -33,7 +31,7 @@ steps:
   - task: AzureCLI@2
     displayName: Build and push image
     inputs:
-      azureSubscription: ${{ variables.serviceConnection }}
+      azureSubscription: ${{ variables.acrServiceConnection }}
       scriptType: bash
       scriptLocation: inlineScript
       inlineScript: |

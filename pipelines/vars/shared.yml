@@ -1,0 +1,18 @@
+# Shared (eastus2) resources used by every pipeline. Nothing here is secret: it is committed so changes are reviewed
+# and versioned with the YAML. Values come from Terraform outputs and the portal — see infra/README.md.
+# Per-environment values go in test.yml / prod.yml next to this file (test/prod phase).
+
+variables:
+  # State store: terraform -chdir=infra/bootstrap output
+  backendResourceGroup: rg-learning-tfstate
+  backendStorageAccount: stlearningtfstatep2g6zn
+  backendContainer: tfstate
+
+  # Service connections, created by hand. The names are used at compile time (azureSubscription).
+  terraformServiceConnection: sc-learning-terraform
+  # ID of sc-learning-terraform: open it in Project settings → Service connections; the URL ends in resourceId=<id>.
+  terraformServiceConnectionId: 506c7445-1113-43e2-898e-23e8645374af
+  acrServiceConnection: sc-learning-acr
+
+  # Shared ACR: terraform -chdir=infra output -raw acr_name (after the first terraform-infra apply).
+  acrName: acrlearningxxxxxx

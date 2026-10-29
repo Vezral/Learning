@@ -1,4 +1,4 @@
-# Copy these into the sc-<prefix>-acr service connection and the vg-<prefix>-app variable group (see README.md).
+# Copy these into the sc-<prefix>-acr service connection and pipelines/vars/shared.yml (see README.md).
 
 output "acr_name" {
   value = azurerm_container_registry.this.name

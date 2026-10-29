@@ -1,5 +1,5 @@
 # Plans and applies infra (shared ACR and push identity).
-# The pipeline, the terraform-infra environment + approval and the variable group are set up by hand (infra/README.md).
+# The pipeline and the terraform-infra environment + approval are set up by hand (infra/README.md).
 
 trigger:
   branches:
@@ -10,6 +10,7 @@ trigger:
       - infra
       - pipelines/terraform-infra.yml
       - pipelines/templates
+      - pipelines/vars
     exclude:
       - infra/bootstrap
       - infra/README.md
@@ -20,11 +21,11 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  # backendResourceGroup, backendStorageAccount, backendContainer, terraformServiceConnectionId
-  - group: vg-learning-terraform
+  - template: vars/shared.yml
 
 stages:
   - template: templates/terraform.yml
     parameters:
       workingDirectory: infra
       environment: terraform-infra
+      serviceConnection: ${{ variables.terraformServiceConnection }}

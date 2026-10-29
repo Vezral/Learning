@@ -6,6 +6,8 @@ parameters:
     type: string
   - name: environment
     type: string
+  - name: serviceConnection
+    type: string
 
 stages:
   - stage: Plan
@@ -19,6 +21,7 @@ stages:
               name: plan
               displayName: Terraform plan
               workingDirectory: ${{ parameters.workingDirectory }}
+              serviceConnection: ${{ parameters.serviceConnection }}
               script: |
                 set +e
                 terraform plan -input=false -out=tfplan -detailed-exitcode
@@ -54,4 +57,5 @@ stages:
                     name: apply
                     displayName: Terraform apply
                     workingDirectory: ${{ parameters.workingDirectory }}
+                    serviceConnection: ${{ parameters.serviceConnection }}
                     script: terraform apply -input=false "$(Pipeline.Workspace)/tfplan/tfplan"

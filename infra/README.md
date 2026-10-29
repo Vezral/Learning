@@ -14,8 +14,9 @@ All global resources live in **eastus2**.
   merged to `main` (see *Changing bootstrap*). Its state is still remote and locked, so only one person can apply at a
   time.
 
-Terraform manages **Azure only**. Azure DevOps (pipelines, environments, approvals, service connections, variable
-groups) is set up **by hand, once**, following the steps below. Highest-level identities and groups (the admin group
+Terraform manages **Azure only**. Azure DevOps (pipelines, environments, approvals, service connections) is set up
+**by hand, once**, following the steps below. The values pipelines need from Azure (state store, ACR name, service
+connection ID) are committed in `pipelines/vars/shared.yml`, a variable template, so they are reviewed in PRs. Highest-level identities and groups (the admin group
 and the Terraform identity) are also click-ops, and bootstrap only references them by object ID. Restricted
 identities, such as the ACR push identity, are created by the `infra` stack (see `CLAUDE.md`).
 
@@ -29,10 +30,8 @@ The pipeline YAML refers to these names, so they must match exactly.
 | Kind | Name | Used by |
 | --- | --- | --- |
 | Entra group | `sg-learning-terraform-admins` | bootstrap (state access), approvals |
-| Service connection | `sc-learning-terraform` | `pipelines/templates/terraform-step.yml` |
-| Service connection | `sc-learning-acr` | `pipelines/app.yml` |
-| Variable group | `vg-learning-terraform` | `pipelines/terraform-infra.yml` |
-| Variable group | `vg-learning-app` | `pipelines/app.yml` |
+| Service connection | `sc-learning-terraform` | `pipelines/vars/shared.yml` |
+| Service connection | `sc-learning-acr` | `pipelines/vars/shared.yml` |
 | Environment | `terraform-infra` | `pipelines/terraform-infra.yml` |
 | Pipeline | `terraform-infra` (folder `\infra`) | — |
 | Pipeline | `api-build-push` (folder `\app`) | — |
@@ -103,7 +102,7 @@ rm terraform.tfstate terraform.tfstate.backup
 Do these **in this order**. If a pipeline runs before its environment exists, Azure DevOps creates the environment
 without the approval check, and the first Apply runs unapproved.
 
-1. **Variable group** — *Pipelines → Library → + Variable group* → name **`vg-learning-terraform`**:
+1. **Pipeline variables** — in `pipelines/vars/shared.yml`, set:
 
    | Variable | Value |
    | --- | --- |
@@ -112,7 +111,7 @@ without the approval check, and the first Apply runs unapproved.
    | `backendContainer` | `terraform -chdir=bootstrap output -raw container_name` |
    | `terraformServiceConnectionId` | ID of `sc-learning-terraform`: open it, the URL ends in `resourceId=<id>` |
 
-   None of these is secret. Leave *Pipeline permissions* closed; you permit the pipeline on its first run.
+   None of these is secret. Commit and push to `main`.
 
 2. **Environment** — *Pipelines → Environments → New environment* → name **`terraform-infra`**, Resource *None*.
    Then *⋮ → Approvals and checks → + → Approvals*:
@@ -126,7 +125,7 @@ without the approval check, and the first Apply runs unapproved.
    `/pipelines/terraform-infra.yml` → **Save** (from the *Run* dropdown, not Run). Then *⋮ → Rename/move* → name
    **`terraform-infra`**, folder **`\infra`**.
 
-4. **Run** it. The first run asks you to **Permit** the service connection, the variable group and the environment.
+4. **Run** it. The first run asks you to **Permit** the service connection and the environment.
    Approve the Apply once you've reviewed the plan. This creates the ACR and the push identity.
 
 ## 4. `api-build-push` pipeline (Azure DevOps, by hand)
@@ -152,14 +151,11 @@ without the approval check, and the first Apply runs unapproved.
      `AcrPush` + `Reader` on the registry), save without verification.
    - Leave "Grant access permission to all pipelines" unchecked.
 
-4. **Variable group** — *Pipelines → Library → + Variable group* → **`vg-learning-app`**:
-
-   | Variable | Value |
-   | --- | --- |
-   | `acrName` | `az acr list -g rg-learning --query "[0].name" -o tsv` |
+4. **Pipeline variables** — in `pipelines/vars/shared.yml`, set `acrName` to
+   `az acr list -g rg-learning --query "[0].name" -o tsv`. Commit and push to `main`.
 
 5. **Pipeline** — *New pipeline* → `/pipelines/app.yml` → **Save** → rename to **`api-build-push`**, folder
-   **`\app`**. **Run** it once and **Permit** the service connection and variable group.
+   **`\app`**. **Run** it once and **Permit** the service connection.
 
 Check the result:
 
