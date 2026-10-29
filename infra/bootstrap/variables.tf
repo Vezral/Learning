@@ -29,21 +29,3 @@ variable "terraform_principal_object_id" {
     error_message = "Set terraform_principal_object_id in bootstrap.auto.tfvars to the service principal's object ID (see infra/README.md)."
   }
 }
-
-variable "ado_org_url" {
-  description = "Azure DevOps organization URL."
-  type        = string
-  default     = "https://dev.azure.com/kimseangtancs"
-}
-
-variable "ado_project_name" {
-  description = "Azure DevOps project that hosts the repo and pipelines."
-  type        = string
-  default     = "Learning"
-}
-
-variable "ado_repo_name" {
-  description = "Azure Repos Git repository containing the pipeline YAML."
-  type        = string
-  default     = "Learning"
-}

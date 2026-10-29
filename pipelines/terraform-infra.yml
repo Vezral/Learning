@@ -1,5 +1,5 @@
-# Plans and applies infra (geo-replicated ACR, push identity, app service connection and pipeline).
-# The pipeline definition is created by infra/bootstrap/pipelines.tf.
+# Plans and applies infra (shared ACR and push identity).
+# The pipeline, the terraform-infra environment + approval and the variable group are set up by hand (infra/README.md).
 
 trigger:
   branches:
@@ -18,6 +18,10 @@ pr: none
 
 pool:
   vmImage: ubuntu-latest
+
+variables:
+  # backendResourceGroup, backendStorageAccount, backendContainer, terraformServiceConnectionId
+  - group: vg-learning-terraform
 
 stages:
   - template: templates/terraform.yml

@@ -32,20 +32,11 @@ variable "acr_sku" {
   }
 }
 
-variable "ado_org_url" {
-  description = "Azure DevOps organization URL."
-  type        = string
-  default     = "https://dev.azure.com/kimseangtancs"
-}
-
-variable "ado_project_name" {
-  description = "Azure DevOps project that hosts the repo and pipeline."
-  type        = string
-  default     = "Learning"
-}
-
-variable "ado_repo_name" {
-  description = "Azure Repos Git repository containing the pipeline YAML."
-  type        = string
-  default     = "Learning"
+variable "acr_push_federation" {
+  description = "Issuer and subject identifier shown on the sc-<prefix>-acr service connection (created by hand). Null: no federated credential yet."
+  type = object({
+    issuer  = string
+    subject = string
+  })
+  default = null
 }

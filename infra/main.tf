@@ -1,7 +1,3 @@
-data "azurerm_client_config" "current" {}
-
-data "azurerm_subscription" "current" {}
-
 resource "random_string" "suffix" {
   length  = 6
   special = false
@@ -38,6 +34,18 @@ resource "azurerm_user_assigned_identity" "acr_push" {
   name                = "id-${var.prefix}-acrpush"
   resource_group_name = azurerm_resource_group.this.name
   location            = azurerm_resource_group.this.location
+}
+
+# Trusts tokens Azure DevOps issues for the sc-<prefix>-acr service connection (created by hand, see README.md).
+# Skipped until the connection exists and its issuer/subject are in infra.auto.tfvars.
+resource "azurerm_federated_identity_credential" "acr_push" {
+  count = var.acr_push_federation == null ? 0 : 1
+
+  name                      = "ado-sc-${var.prefix}-acr"
+  user_assigned_identity_id = azurerm_user_assigned_identity.acr_push.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = var.acr_push_federation.issuer
+  subject                   = var.acr_push_federation.subject
 }
 
 resource "azurerm_role_assignment" "acr_push" {

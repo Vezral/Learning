@@ -2,19 +2,26 @@
 
 ## Goal
 
-This repo is for practising **full infra-as-code wiring as for a production-ready, multi-region web app**. Prefer the
-production-grade approach over the quick one:
+This repo is for practising **infra-as-code for a production-ready, multi-region web app**. Prefer the production-grade
+approach over the quick one, but **prefer what most organisations actually do over "pure automation"**. A one-off
+setting that is rarely changed and easy to do in the portal is set up by hand and documented, not automated for its own
+sake.
 
-- Resources, role assignments, Azure DevOps environments, approvals and pipelines are defined in Terraform.
+- **Terraform manages Azure only.** It defines resources, role assignments and the restricted identities.
+- **Azure DevOps is set up by hand, once.** Pipelines (registered from the YAML in `pipelines/`), environments,
+  approvals and checks, service connections and variable groups are created in the portal by following
+  `infra/README.md`. There is no `azuredevops` Terraform provider.
+- **Pipeline logic lives in YAML.** Environment-specific values that come from Azure (state store names, ACR name,
+  service connection ID) go in **variable groups** (*Pipelines → Library*). They are set by hand from `terraform
+  output`.
 - **Identities, groups and secrets are split by privilege:**
-  - **Highest-level → click-ops.** The admin group, the Terraform pipeline identity (`sc-learning-terraform`) and their
-    Azure DevOps memberships (org access, Basic licence, Project Administrators). These sit at the
-    bootstrap level; Terraform only *references* them (object IDs in tfvars, lookups by name) and assigns Azure roles
-    to them. Every such manual step is documented in `infra/README.md`.
-  - **Restricted → Terraform.** Narrowly scoped identities, groups and secrets that the Terraform identity is allowed
-    to grant (e.g. the ACR push identity with `AcrPush`) are created by the `infra` stack. The Terraform identity can
-    only assign the roles allowed by its RBAC condition (`infra/bootstrap/terraform-identity.tf`), so it can never
-    create something more privileged than itself.
+  - **Highest-level → click-ops.** The admin group and the Terraform pipeline identity (`sc-learning-terraform`) sit at
+    the bootstrap level. Terraform only *references* them (object IDs in tfvars) and assigns Azure roles to them.
+  - **Restricted → Terraform.** Narrowly scoped identities that the Terraform identity is allowed to grant (e.g. the
+    ACR push identity with `AcrPush`, and its federated credential) are created by the `infra` stack. The Terraform
+    identity can only assign the roles allowed by its RBAC condition (`infra/bootstrap/terraform-identity.tf`), so it
+    can never create something more privileged than itself.
+- Every manual step is documented in `infra/README.md`, in the order it has to be done.
 - **`infra` runs through Azure Pipelines** (`terraform-infra`) so every apply leaves a history (pipeline runs +
   Environment deployments). Local `infra` runs are break-glass only.
 - **`bootstrap` is always applied locally** by a member of the admin group, never by a pipeline: it holds the state
@@ -40,29 +47,32 @@ production-grade approach over the quick one:
   to test, then to prod after approval. No geo-replication, no global front door.
 - Per-environment Terraform identity (click-ops, bootstrap level) whose roles are scoped to that environment's
   resource groups only — the prod identity cannot touch test and vice versa. Per-environment
-  `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments for gates and deployment history.
+  `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments (created by hand) for gates and
+  deployment history, and per-environment variable groups.
 - In a real organisation each environment would usually get its own subscription; the design keeps that move easy
   (swap resource-group scopes for subscription scopes).
 
 ## Layout
 
 - `Api/` — ASP.NET Core (.NET 10) API; `Api/Dockerfile` builds with the repo root as context.
-- `infra/bootstrap/` — state store, Azure roles for the (click-ops) Terraform identity, `terraform-infra`
-  pipeline/environment/approval. Applied locally only.
-- `infra/` — shared Basic ACR (eastus2), push identity, app service connection and pipeline.
+- `infra/bootstrap/` — state store and Azure roles for the (click-ops) Terraform identity. Applied locally only.
+- `infra/` — shared Basic ACR (eastus2) and the push identity with its federated credential.
 - `pipelines/app.yml` — builds and pushes the API image (`api:<BuildId>` + `latest`) to the shared ACR when image
-  inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `app.yml`); include-list trigger.
-- `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (via `pipelines/templates/`).
+  inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `app.yml`); include-list trigger. Variable group
+  `vg-learning-app`.
+- `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (via `pipelines/templates/`). Variable group
+  `vg-learning-terraform`.
 
 See `infra/README.md` for the runbook.
 
 ## Status
 
-- **Done and verified:** bootstrap applied (state migrated to remote), `terraform-infra` pipeline applies `infra`,
-  shared Basic ACR in eastus2, `api-build-push` builds and pushes the image.
-- **Next:** the test/prod phase above — per-environment resource groups and Terraform identities (bootstrap +
-  click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages per
-  environment with approvals for prod.
+- **Torn down; rebuilding.** Azure DevOps management was moved out of Terraform, and the ACR, push identity and Azure
+  DevOps pipelines and environments were deleted. The next step is to follow `infra/README.md`: click-ops, bootstrap,
+  the Azure DevOps setup, then `terraform-infra`, then `api-build-push`.
+- **Next after that:** the test/prod phase above — per-environment resource groups and Terraform identities
+  (bootstrap + click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages
+  per environment with approvals for prod.
 
 ## Gotchas
 
@@ -72,9 +82,12 @@ See `infra/README.md` for the runbook.
 - **The Terraform identity's role allow-list** (`assignable_role_ids` in `infra/bootstrap/terraform-identity.tf`)
   limits which roles `infra` can grant. New roles (e.g. `AcrPull`) must be added there first — a bootstrap change,
   applied locally.
-- **Service connection names are hardcoded in pipeline YAML** (`sc-learning-acr` in `app.yml`, `sc-learning-terraform`
-  in `templates/terraform-step.yml`) because `azureSubscription` is resolved at compile time. Keep them in sync with
-  Terraform / the click-ops names.
+- **Service connection and variable group names are hardcoded in pipeline YAML** (`sc-learning-acr` and
+  `vg-learning-app` in `app.yml`, `sc-learning-terraform` in `templates/terraform-step.yml`, `vg-learning-terraform`
+  in `terraform-infra.yml`) because they are resolved at compile time. Keep them in sync with the names created by
+  hand.
+- **Create an Azure DevOps environment and its approval before the first pipeline run that uses it.** A deployment
+  job auto-creates a missing environment *without* checks, so the first Apply would run unapproved.
 - **Git Bash on Windows** rewrites arguments starting with `/` (e.g. `az … --scope /subscriptions/…`). Prefix such
   commands with `MSYS_NO_PATHCONV=1`.
 - Line endings are LF everywhere (`.gitattributes`); pipelines and Docker builds run on Linux.

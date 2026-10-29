@@ -1,5 +1,6 @@
 # Runs `terraform init` followed by `script` in a stack, signed in through the Terraform service connection.
-# Both providers and the azurerm backend authenticate with OIDC (workload identity federation) — no secrets.
+# The azurerm provider and backend authenticate with OIDC (workload identity federation) — no secrets.
+# The backend* and terraformServiceConnectionId variables come from the vg-learning-terraform variable group.
 
 parameters:
   - name: name
@@ -12,7 +13,7 @@ parameters:
     type: string
   - name: serviceConnection
     type: string
-    default: sc-learning-terraform # must match azuredevops_serviceendpoint_azurerm.terraform
+    default: sc-learning-terraform # must match the service connection created by hand
   - name: terraformVersion
     type: string
     default: 1.16.6

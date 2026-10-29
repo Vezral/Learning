@@ -1,5 +1,4 @@
-# Bootstrap is only run locally. Subscription comes from ARM_SUBSCRIPTION_ID; the providers sign in with az CLI and
-# AZDO_PERSONAL_ACCESS_TOKEN.
+# Bootstrap is only run locally. Subscription comes from ARM_SUBSCRIPTION_ID; the provider signs in with az CLI.
 provider "azurerm" {
   features {}
 
@@ -9,8 +8,4 @@ provider "azurerm" {
   # Register only what this stack uses, not the provider's default list of dozens.
   resource_provider_registrations = "none"
   resource_providers_to_register  = ["Microsoft.Storage"]
-}
-
-provider "azuredevops" {
-  org_service_url = var.ado_org_url
 }

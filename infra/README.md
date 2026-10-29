@@ -2,8 +2,8 @@
 
 | Stack | Contains | State key | Pipeline |
 | --- | --- | --- | --- |
-| `bootstrap/` | State storage account, Azure roles for the Terraform identity, `terraform-infra` environment, approval and pipeline | `bootstrap.tfstate` | none — **run locally** |
-| `.` | Shared Basic ACR (`eastus2`), push identity + `sc-learning-acr`, `api-build-push` pipeline | `learning.tfstate` | `terraform-infra` |
+| `bootstrap/` | State storage account, Azure roles for the Terraform identity | `bootstrap.tfstate` | none — **run locally** |
+| `.` | Shared Basic ACR (`eastus2`), push identity + its federated credential | `learning.tfstate` | `terraform-infra` |
 
 All global resources live in **eastus2**.
 
@@ -14,14 +14,30 @@ All global resources live in **eastus2**.
   merged to `main` (see *Changing bootstrap*). Its state is still remote and locked, so only one person can apply at a
   time.
 
-Highest-level identities and groups (the admin group, the Terraform identity and their Azure DevOps memberships) are
-**click-ops by design**, and bootstrap only references them by object ID or name. Restricted identities, such as the ACR
-push identity, are created by the `infra` stack (see `CLAUDE.md`).
+Terraform manages **Azure only**. Azure DevOps (pipelines, environments, approvals, service connections, variable
+groups) is set up **by hand, once**, following the steps below. Highest-level identities and groups (the admin group
+and the Terraform identity) are also click-ops, and bootstrap only references them by object ID. Restricted
+identities, such as the ACR push identity, are created by the `infra` stack (see `CLAUDE.md`).
 
 The ACR is Basic (cheapest tier, no geo-replication). Workloads outside eastus2 pull cross-region. To geo-replicate
 later, set `acr_sku = "Premium"` and `replica_locations` in `variables.tf`.
 
-## Click-ops (one-off, before the first bootstrap)
+## Names used by hand
+
+The pipeline YAML refers to these names, so they must match exactly.
+
+| Kind | Name | Used by |
+| --- | --- | --- |
+| Entra group | `sg-learning-terraform-admins` | bootstrap (state access), approvals |
+| Service connection | `sc-learning-terraform` | `pipelines/templates/terraform-step.yml` |
+| Service connection | `sc-learning-acr` | `pipelines/app.yml` |
+| Variable group | `vg-learning-terraform` | `pipelines/terraform-infra.yml` |
+| Variable group | `vg-learning-app` | `pipelines/app.yml` |
+| Environment | `terraform-infra` | `pipelines/terraform-infra.yml` |
+| Pipeline | `terraform-infra` (folder `\infra`) | — |
+| Pipeline | `api-build-push` (folder `\app`) | — |
+
+## 1. Click-ops (before the first bootstrap)
 
 Requires Entra Global Administrator (or Application + Groups Administrator), Owner on the subscription, and
 Project Collection Administrator in Azure DevOps.
@@ -39,8 +55,8 @@ Project Collection Administrator in Azure DevOps.
    → Azure Resource Manager*:
    - Identity type: **App registration (automatic)**, Credential: **Workload identity federation**
    - Scope level: **Subscription**, Resource group: *(empty)*
-   - Name: **`sc-learning-terraform`** (must match exactly — Terraform looks it up by name)
-   - **Leave "Grant access permission to all pipelines" unchecked** (Terraform authorizes the two pipelines).
+   - Name: **`sc-learning-terraform`**
+   - **Leave "Grant access permission to all pipelines" unchecked.** You permit `terraform-infra` on its first run.
 
    This creates the app registration, its federated credential and **Contributor** on the subscription. Then get the
    service principal's object ID: open the connection → *Manage App registration* → *Overview* → *Managed application
@@ -51,32 +67,23 @@ Project Collection Administrator in Azure DevOps.
    ```
 
    Optionally rename the app registration (*Entra ID → App registrations*) to `sp-learning-terraform`.
-   It must never get a client secret (*Certificates & secrets* stays empty).
+   It must never get a client secret (*Certificates & secrets* stays empty). It needs no Azure DevOps membership:
+   Terraform doesn't touch Azure DevOps.
 
-3. **Azure DevOps access** — *Organization settings → Users*:
-   - **Add users** → the `sc-learning-terraform` service principal → Access level **Basic** → project **Learning** →
-     group **Project Administrators**.
-   - **Group rules → Add group rule** → `sg-learning-terraform-admins` → Access level **Basic** → project **Learning**
-     → group **Project Administrators**.
+3. **Azure DevOps access for the admin group** — *Organization settings → Users → Group rules → Add group rule* →
+   `sg-learning-terraform-admins` → Access level **Basic** → project **Learning** → group **Project Administrators**.
 
 4. Put both object IDs in `bootstrap/bootstrap.auto.tfvars`, then `az logout && az login` so your token includes the
    new group membership.
 
-## Local prerequisites
+## 2. Bootstrap (local)
 
 ```sh
 export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
-read -rs AZDO_PERSONAL_ACCESS_TOKEN && export AZDO_PERSONAL_ACCESS_TOKEN
-```
 
-PAT scopes: Build (read & execute), Code (read), Project and Team (read), Service Connections (read & query),
-Graph (read), Environment (read & manage).
-
-## First-time setup
-
-```sh
 # 1. Bootstrap with local state (the storage account doesn't exist yet)
 cd infra/bootstrap
+rm -rf .terraform                          # drop any cached backend from an earlier setup
 printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
 terraform init
 terraform apply
@@ -89,10 +96,70 @@ rm backend_override.tf
 terraform init -migrate-state -backend-config=../backend.hcl
 terraform plan                            # must say: No changes
 rm terraform.tfstate terraform.tfstate.backup
-
-# 3. Commit and push to main. terraform-infra runs → approve its Apply in Azure DevOps.
-#    That creates the ACR and api-build-push; run api-build-push once manually.
 ```
+
+## 3. `terraform-infra` pipeline (Azure DevOps, by hand)
+
+Do these **in this order**. If a pipeline runs before its environment exists, Azure DevOps creates the environment
+without the approval check, and the first Apply runs unapproved.
+
+1. **Variable group** — *Pipelines → Library → + Variable group* → name **`vg-learning-terraform`**:
+
+   | Variable | Value |
+   | --- | --- |
+   | `backendResourceGroup` | `terraform -chdir=bootstrap output -raw resource_group_name` |
+   | `backendStorageAccount` | `terraform -chdir=bootstrap output -raw storage_account_name` |
+   | `backendContainer` | `terraform -chdir=bootstrap output -raw container_name` |
+   | `terraformServiceConnectionId` | ID of `sc-learning-terraform`: open it, the URL ends in `resourceId=<id>` |
+
+   None of these is secret. Leave *Pipeline permissions* closed; you permit the pipeline on its first run.
+
+2. **Environment** — *Pipelines → Environments → New environment* → name **`terraform-infra`**, Resource *None*.
+   Then *⋮ → Approvals and checks → + → Approvals*:
+   - Approvers: **`[Learning]\Project Administrators`** (contains `sg-learning-terraform-admins`)
+   - Instructions: *Review the Plan stage output before approving.*
+   - Timeout: 1 day
+   - *Advanced:* tick **Allow approvers to approve their own runs**. This is a solo learning repo; untick it once
+     there are separate reviewers.
+
+3. **Pipeline** — *Pipelines → New pipeline → Azure Repos Git → Learning → Existing Azure Pipelines YAML file* →
+   `/pipelines/terraform-infra.yml` → **Save** (from the *Run* dropdown, not Run). Then *⋮ → Rename/move* → name
+   **`terraform-infra`**, folder **`\infra`**.
+
+4. **Run** it. The first run asks you to **Permit** the service connection, the variable group and the environment.
+   Approve the Apply once you've reviewed the plan. This creates the ACR and the push identity.
+
+## 4. `api-build-push` pipeline (Azure DevOps, by hand)
+
+1. **Push identity's service connection** — *Project settings → Service connections → New service connection →
+   Azure Resource Manager*:
+   - Identity type: **App registration or managed identity (manual)**, Credential: **Workload identity federation**
+   - Name: **`sc-learning-acr`** → *Next*
+   - Copy the **Issuer** and **Subject identifier** it shows, then **Keep as draft**.
+
+2. **Federated credential** — put the issuer and subject in `infra/infra.auto.tfvars` (uncomment
+   `acr_push_federation`), open a PR to `main` and let `terraform-infra` apply it.
+
+3. **Finish the service connection** — open the `sc-learning-acr` draft → *Edit*:
+   - Scope level **Subscription**, the current subscription ID and name
+   - Application (client) ID and Directory (tenant) ID:
+
+     ```sh
+     az identity show -g rg-learning -n id-learning-acrpush --query "{clientId:clientId, tenantId:tenantId}" -o table
+     ```
+
+   - **Verify and save**. If verification fails because the identity has no subscription-wide role (it only has
+     `AcrPush` + `Reader` on the registry), save without verification.
+   - Leave "Grant access permission to all pipelines" unchecked.
+
+4. **Variable group** — *Pipelines → Library → + Variable group* → **`vg-learning-app`**:
+
+   | Variable | Value |
+   | --- | --- |
+   | `acrName` | `az acr list -g rg-learning --query "[0].name" -o tsv` |
+
+5. **Pipeline** — *New pipeline* → `/pipelines/app.yml` → **Save** → rename to **`api-build-push`**, folder
+   **`\app`**. **Run** it once and **Permit** the service connection and variable group.
 
 Check the result:
 
@@ -104,10 +171,10 @@ az acr repository show-tags --name <acr-name> --repository api
 ## Changing bootstrap
 
 Bootstrap has no pipeline: it holds the state store and the Terraform identity's own permissions, so it is applied
-by a person, not by the identity it configures. Merge the change to `main` first, then from an up-to-date `main`
-with the local prerequisites above:
+by a person, not by the identity it configures. Merge the change to `main` first, then from an up-to-date `main`:
 
 ```sh
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
 cd infra/bootstrap
 terraform init -backend-config=../backend.hcl
 terraform plan

@@ -1,6 +1,7 @@
 # Builds the Api image and pushes it to the shared ACR on every update to main. Build once: every environment and
 # region deploys the same immutable <BuildId> tag.
-# The pipeline definition, service connection and `acrName` variable are created by Terraform (infra/devops.tf).
+# The pipeline, the sc-learning-acr service connection and the vg-learning-app variable group are set up by hand
+# (infra/README.md).
 
 trigger:
   branches:
@@ -20,9 +21,13 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  serviceConnection: sc-learning-acr # must match azuredevops_serviceendpoint_azurerm.acr
-  imageRepository: api
-  tag: $(Build.BuildId)
+  - group: vg-learning-app # acrName
+  - name: serviceConnection
+    value: sc-learning-acr # must match the service connection created by hand
+  - name: imageRepository
+    value: api
+  - name: tag
+    value: $(Build.BuildId)
 
 steps:
   - task: AzureCLI@2

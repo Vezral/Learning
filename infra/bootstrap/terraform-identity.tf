@@ -1,23 +1,9 @@
 # Azure permissions for the identity the Terraform pipelines run as.
 # The identity itself (app registration + federated credential + Contributor on the subscription) and the
-# sc-<prefix>-terraform service connection are created click-ops by the Azure DevOps service connection wizard,
-# as are its Azure DevOps org membership and Project Administrators role — see ../README.md.
+# sc-<prefix>-terraform service connection are created click-ops by the Azure DevOps service connection wizard —
+# see ../README.md.
 
 data "azurerm_subscription" "current" {}
-
-data "azuredevops_project" "this" {
-  name = var.ado_project_name
-}
-
-data "azuredevops_serviceendpoint_azurerm" "terraform" {
-  project_id            = data.azuredevops_project.this.id
-  service_endpoint_name = "sc-${var.prefix}-terraform"
-}
-
-data "azuredevops_group" "project_admins" {
-  project_id = data.azuredevops_project.this.id
-  name       = "Project Administrators"
-}
 
 locals {
   # Built-in roles Terraform may grant: AcrPush, Reader, Storage Blob Data Contributor.
