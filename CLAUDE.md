@@ -83,12 +83,18 @@ See `infra/README.md` for the runbook.
 
 ## Status
 
-- **Torn down; rebuilding from scratch.** Everything (Azure resources, Entra identities, Azure DevOps pipelines,
-  environments and service connections) was deleted. Next: follow `infra/README.md` from step 1. The object IDs in
-  `bootstrap.auto.tfvars` and the placeholders in `pipelines/vars/shared.yml` must be refilled along the way.
-- **Next after that:** the test/prod phase above — per-environment resource groups and Terraform identities
-  (bootstrap + click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages
-  per environment with approvals for prod.
+- **Done and verified (2026-10-30):** rebuilt from scratch by following `infra/README.md` steps 1–4.
+  - Bootstrap applied locally; state in `stlearningtfstatebkiu2t`.
+  - `terraform-infra` (Plan → approval → Apply) creates the shared Basic ACR `acrlearning7360s7`, the build identity,
+    its federated credential and `sc-learning-build` in one apply.
+  - `api-build-push` builds and pushes `api:<YYYYMMDD>.<n>` + `latest` with OCI labels (revision, source, version,
+    created).
+  - `pipelines/vars/shared.yml` holds the real values.
+- **Next:** the test/prod phase above — per-environment resource groups and Terraform identities (bootstrap +
+  click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages per
+  environment (`pipelines/vars/<env>.yml`, `sc-learning-deploy-<env>`) with approvals for prod.
+- **Deferred ideas:** OCI *annotations* (`docker buildx --annotation`) so the commit shows in the ACR portal; a push
+  step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).
 
 ## Gotchas
 
@@ -103,6 +109,10 @@ See `infra/README.md` for the runbook.
   file and commit it.
 - **Create an Azure DevOps environment and its approval before the first pipeline run that uses it.** A deployment
   job auto-creates a missing environment *without* checks, so the first Apply would run unapproved.
+- **Image labels aren't shown in the ACR portal** (they live in the config blob, not the manifest). Read them with
+  `docker buildx imagetools inspect <acr>.azurecr.io/api:<tag> --format '{{json .Image.Config.Labels}}'`.
+- **`az` errors with "Resource group 'learn-…' could not be found"**: a stale CLI default group from a Learn sandbox.
+  Fix with `az config unset defaults.group`.
 - **Git Bash on Windows** rewrites arguments starting with `/` (e.g. `az … --scope /subscriptions/…`). Prefix such
   commands with `MSYS_NO_PATHCONV=1`.
 - Line endings are LF everywhere (`.gitattributes`); pipelines and Docker builds run on Linux.
