@@ -17,4 +17,4 @@ variables:
   buildServiceConnection: sc-learning-build
 
   # Shared ACR: terraform -chdir=infra output -raw acr_name (after the first terraform-infra apply).
-  acrName: acrlearningxxxxxx
+  acrName: acrlearning7360s7
