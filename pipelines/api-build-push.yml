@@ -1,5 +1,5 @@
 # Builds the Api image and pushes it to the shared ACR on every update to main. Build once: every environment and
-# region deploys the same immutable <BuildId> tag.
+# region deploys the same immutable <YYYYMMDD>.<n> tag, which is also the run's name.
 # The pipeline is set up by hand (infra/README.md); the sc-learning-build service connection is created by Terraform
 # (infra/devops.tf).
 
@@ -26,7 +26,7 @@ variables:
   - name: imageRepository
     value: api
   - name: tag
-    value: $(Build.BuildId)
+    value: $(Build.BuildNumber) # the run name, e.g. 20261029.1
 
 steps:
   - task: AzureCLI@2
@@ -39,9 +39,14 @@ steps:
         set -euo pipefail
         az acr login --name "$(acrName)"
         server=$(az acr show --name "$(acrName)" --query loginServer --output tsv)
+        # Standard OCI labels: trace any image back to its commit and run with `docker inspect`.
         docker build \
           --file Api/Dockerfile \
           --tag "$server/$(imageRepository):$(tag)" \
           --tag "$server/$(imageRepository):latest" \
+          --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
+          --label "org.opencontainers.image.source=$(Build.Repository.Uri)" \
+          --label "org.opencontainers.image.version=$(tag)" \
+          --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
           .
         docker push --all-tags "$server/$(imageRepository)"

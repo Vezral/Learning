@@ -57,8 +57,8 @@ sake.
 - **Shared** resource groups: `rg-learning-tfstate` (state store) and `rg-learning` (the shared ACR).
 - **test** and **prod**, each with Container Apps in **eastus2 and southeastasia**, in their own resource groups
   (e.g. `rg-learning-test-eastus2`, `rg-learning-prod-southeastasia`), created by bootstrap.
-- One shared ACR (`rg-learning`, eastus2) for all environments: build once, deploy the same immutable `<BuildId>` tag
-  to test, then to prod after approval. No geo-replication, no global front door.
+- One shared ACR (`rg-learning`, eastus2) for all environments: build once, deploy the same immutable
+  `<YYYYMMDD>.<n>` tag to test, then to prod after approval. No geo-replication, no global front door.
 - Per-environment Terraform identity (click-ops, bootstrap level) whose roles are scoped to that environment's
   resource groups only — the prod identity cannot touch test and vice versa. Per-environment
   `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments (created by hand) for gates and
@@ -72,9 +72,10 @@ sake.
 - `infra/bootstrap/` — state store and Azure roles for the (click-ops) Terraform identity. Applied locally only.
 - `infra/` — shared Basic ACR (eastus2), the build identity with its federated credential, and its `sc-learning-build`
   service connection (`devops.tf`).
-- `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<BuildId>` + `latest`) to the shared ACR
-  when image inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
-  `pipelines/vars/`); include-list trigger. Pipeline YAML files are named after their Azure DevOps pipeline.
+- `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<YYYYMMDD>.<n>` + `latest`) to the
+  shared ACR when image inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
+  `pipelines/vars/`); include-list trigger. The tag is the run's default build number (`$(Build.BuildNumber)`, no
+  `name:` override). Pipeline YAML files are named after their Azure DevOps pipeline.
 - `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (via `pipelines/templates/`).
 - `pipelines/vars/shared.yml` — variable template with the shared resources' names and IDs, used by both pipelines.
 
