@@ -72,9 +72,9 @@ sake.
 - `infra/bootstrap/` — state store and Azure roles for the (click-ops) Terraform identity. Applied locally only.
 - `infra/` — shared Basic ACR (eastus2), the build identity with its federated credential, and its `sc-learning-build`
   service connection (`devops.tf`).
-- `pipelines/app.yml` — builds and pushes the API image (`api:<BuildId>` + `latest`) to the shared ACR when image
-  inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `app.yml`, `pipelines/vars/`); include-list
-  trigger.
+- `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<BuildId>` + `latest`) to the shared ACR
+  when image inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
+  `pipelines/vars/`); include-list trigger. Pipeline YAML files are named after their Azure DevOps pipeline.
 - `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (via `pipelines/templates/`).
 - `pipelines/vars/shared.yml` — variable template with the shared resources' names and IDs, used by both pipelines.
 

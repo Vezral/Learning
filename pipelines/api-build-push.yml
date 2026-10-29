@@ -13,7 +13,7 @@ trigger:
       - Api
       - .dockerignore
       - Learning.slnx
-      - pipelines/app.yml
+      - pipelines/api-build-push.yml
       - pipelines/vars
 
 pr: none

@@ -146,8 +146,8 @@ without the approval check, and the first Apply runs unapproved.
 1. **Pipeline variables** — in `pipelines/vars/shared.yml`, set `acrName` to
    `az acr list -g rg-learning --query "[0].name" -o tsv`. Commit and push to `main`.
 
-2. **Pipeline** — *New pipeline* → `/pipelines/app.yml` → **Save** → rename to **`api-build-push`**, folder
-   **`\app`**. **Run** it once and **Permit** the `sc-learning-build` service connection.
+2. **Pipeline** — *New pipeline* → `/pipelines/api-build-push.yml` → **Save** → rename to **`api-build-push`**,
+   folder **`\app`**. **Run** it once and **Permit** the `sc-learning-build` service connection.
 
 Check the result:
 
