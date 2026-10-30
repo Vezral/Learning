@@ -10,15 +10,15 @@ variable "env" {
 }
 
 variable "primary_location" {
-  description = "Region for the environment's global resources (identities)."
+  description = "Region of the environment's global resource group (identities). Need not be in locations."
   type        = string
   default     = "eastus2"
 }
 
 variable "locations" {
-  description = "Regions the API runs in. Each needs a short code in main.tf and a shared Container Apps environment (app_locations in infra/variables.tf)."
+  description = "Regions the API runs in. Each needs a short code in main.tf."
   type        = list(string)
-  # eastus2 only: the free-trial subscription allows one Container Apps environment per region and few in total.
+  # eastus2 only: the free-trial subscription allows few Container Apps environments (one per region).
   default = ["eastus2"]
 
   validation {

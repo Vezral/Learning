@@ -5,12 +5,7 @@ provider "azurerm" {
 
   # Register only what this stack uses, not the provider's default list of dozens.
   resource_provider_registrations = "none"
-  resource_providers_to_register = [
-    "Microsoft.App",
-    "Microsoft.ContainerRegistry",
-    "Microsoft.ManagedIdentity",
-    "Microsoft.OperationalInsights",
-  ]
+  resource_providers_to_register  = ["Microsoft.ContainerRegistry", "Microsoft.ManagedIdentity"]
 }
 
 provider "azuredevops" {

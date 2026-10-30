@@ -1,10 +1,8 @@
-# One environment (dev or prod): a resource group per region, the identities the app runs and deploys as, the
-# deploy identity's service connection, and the API in every region (app-region). The apps run in the regions'
-# shared Container Apps environments (infra/container-apps.tf).
+# One environment (dev or prod): a global resource group and one per region, the identities the app runs and deploys as, the
+# deploy identity's service connection, and the API in every region (app-region).
 
 locals {
-  # Short codes for names with a length limit (Container App names ≤ 32 characters); must match
-  # infra/container-apps.tf.
+  # Short codes for names with a length limit (Container App names ≤ 32 characters).
   location_short = {
     eastus2       = "eus2"
     southeastasia = "sea"
@@ -24,11 +22,10 @@ data "azurerm_container_registry" "shared" {
   resource_group_name = "rg-${var.prefix}"
 }
 
-data "azurerm_container_app_environment" "shared" {
-  for_each = toset(var.locations)
-
-  name                = "cae-${var.prefix}-${local.location_short[each.value]}"
-  resource_group_name = "rg-${var.prefix}"
+# The environment's global resources (identities). No region suffix: a resource group without one is global.
+resource "azurerm_resource_group" "global" {
+  name     = "rg-${var.prefix}-${var.env}"
+  location = var.primary_location
 }
 
 resource "azurerm_resource_group" "this" {
@@ -38,11 +35,11 @@ resource "azurerm_resource_group" "this" {
   location = each.value
 }
 
-# Identity every regional app of this environment runs as and pulls images with. Global, so it lives in eastus2.
+# Identity every regional app of this environment runs as and pulls images with.
 resource "azurerm_user_assigned_identity" "app" {
   name                = "id-${var.prefix}-app-${var.env}"
-  resource_group_name = azurerm_resource_group.this[var.primary_location].name
-  location            = var.primary_location
+  resource_group_name = azurerm_resource_group.global.name
+  location            = azurerm_resource_group.global.location
 }
 
 resource "azurerm_role_assignment" "app_acr_pull" {
@@ -55,15 +52,14 @@ module "app" {
   source   = "../app-region"
   for_each = azurerm_resource_group.this
 
-  prefix                       = var.prefix
-  env                          = var.env
-  location_short               = local.location_short[each.key]
-  resource_group_name          = each.value.name
-  container_app_environment_id = data.azurerm_container_app_environment.shared[each.key].id
-  identity_id                  = azurerm_user_assigned_identity.app.id
-  acr_login_server             = data.azurerm_container_registry.shared.login_server
-  min_replicas                 = var.min_replicas
-  max_replicas                 = var.max_replicas
+  prefix           = var.prefix
+  env              = var.env
+  resource_group   = each.value
+  location_short   = local.location_short[each.key]
+  identity_id      = azurerm_user_assigned_identity.app.id
+  acr_login_server = data.azurerm_container_registry.shared.login_server
+  min_replicas     = var.min_replicas
+  max_replicas     = var.max_replicas
 
   # The first revision pulls api:latest; without AcrPull it never becomes ready.
   depends_on = [azurerm_role_assignment.app_acr_pull]
@@ -73,8 +69,8 @@ module "app" {
 # environment's Container Apps only.
 resource "azurerm_user_assigned_identity" "deploy" {
   name                = "id-${var.prefix}-deploy-${var.env}"
-  resource_group_name = azurerm_resource_group.this[var.primary_location].name
-  location            = var.primary_location
+  resource_group_name = azurerm_resource_group.global.name
+  location            = azurerm_resource_group.global.location
 }
 
 # Trusts tokens Azure DevOps issues for the sc-<prefix>-deploy-<env> service connection.
@@ -88,16 +84,6 @@ resource "azurerm_federated_identity_credential" "deploy" {
 
 resource "azurerm_role_assignment" "deploy_container_apps" {
   for_each = azurerm_resource_group.this
-
-  scope                = each.value.id
-  role_definition_name = "Container Apps Contributor"
-  principal_id         = azurerm_user_assigned_identity.deploy.principal_id
-}
-
-# Updating an app also checks join rights on its Container Apps environment, which lives in rg-<prefix>. Apps are not
-# children of the environment, so this grants nothing on the other environment's apps.
-resource "azurerm_role_assignment" "deploy_container_app_environment" {
-  for_each = data.azurerm_container_app_environment.shared
 
   scope                = each.value.id
   role_definition_name = "Container Apps Contributor"

@@ -8,18 +8,16 @@ variable "env" {
   type        = string
 }
 
+variable "resource_group" {
+  description = "Regional resource group for this environment and region. Its location is the region of every resource here."
+  type = object({
+    name     = string
+    location = string
+  })
+}
+
 variable "location_short" {
   description = "Short region code used in names with a length limit, e.g. eus2."
-  type        = string
-}
-
-variable "resource_group_name" {
-  description = "Resource group for this environment and region."
-  type        = string
-}
-
-variable "container_app_environment_id" {
-  description = "ID of the region's shared Container Apps environment. The app runs in its region."
   type        = string
 }
 
