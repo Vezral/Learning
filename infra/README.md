@@ -3,8 +3,8 @@
 | Stack | Contains | State container / key | Pipeline |
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account and its containers, state access for the admin group, Azure roles for the Terraform identity | `tfstate-bootstrap` / `bootstrap.tfstate` | none — **run locally** |
-| `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build` | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
-| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): global `rg-learning-<env>` with the app identity (`AcrPull`) and the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`rg-learning-<env>-<region>`, `modules/app-region`) Log Analytics, a Container Apps environment and the API Container App | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
+| `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build`, and per app region `rg-learning-<region>` with a Container Apps environment + Log Analytics workspace shared by dev and prod (`container-apps.tf`) | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
+| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): global `rg-learning-<env>` with the app identity (`AcrPull`) and the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`rg-learning-<env>-<region>`, `modules/app-region`) the API Container App | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
 Bootstrap holds the state store and the Terraform identity's own permissions, which no stack it applies may grant
 to itself. Every other resource group and role assignment is in the shared platform stack (`.`).
@@ -16,18 +16,19 @@ to itself. Every other resource group and role assignment is in the shared platf
   bootstrap change.
 
 All global resources live in **eastus2**. The dev and prod Container Apps run in **eastus2 only for now**, and
-scale to zero when idle. Each environment has its own Container Apps environment per region. The free-trial
-subscription allows only one Container Apps environment per region (and few in total), so **raise the quota before
-the first `terraform-infra` run**: dev and prod each need one in eastus2, and the second fails with
-`MaxNumberOfGlobalEnvironmentsInSubExceeded` otherwise. Check usage with:
+scale to zero when idle. The free-trial subscription allows only one Container Apps environment per region (and few
+in total), so dev and prod share one per region (`cae-learning-eus2` in `rg-learning-eastus2`, from the shared
+stack). Their apps, identities and resource groups stay separate. Any other Container Apps environment in the
+region, e.g. a leftover per-environment one, makes the shared one fail with
+`MaxNumberOfRegionalEnvironmentsInSubExceeded`. Check usage with:
 
 ```sh
 MSYS_NO_PATHCONV=1 az rest --method get --query "value[?name.value=='ManagedEnvironmentCount']" \
   --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/providers/Microsoft.App/locations/eastus2/usages?api-version=2024-03-01"
 ```
 
-To add southeastasia once the quota allows it, add it to `locations` (`modules/environment/variables.tf`) and the
-regions in `pipelines/api-deploy.yml`.
+To add southeastasia once the quota allows it, add it to `app_locations` (`variables.tf`), `locations`
+(`modules/environment/variables.tf`) and the regions in `pipelines/api-deploy.yml`.
 
 There is only one subscription, so every stack (shared, dev and prod) is applied by the same Terraform identity
 (`sc-learning-terraform`), and dev and prod are separated by resource group. Each environment has its own state,

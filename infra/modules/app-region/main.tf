@@ -1,27 +1,11 @@
-# The API in one region of one environment: logs, a consumption-only Container Apps environment and the app.
-# The image is deployed by the api-deploy pipeline; Terraform only sets the first one.
-
-resource "azurerm_log_analytics_workspace" "this" {
-  name                = "log-${var.prefix}-${var.env}-${var.location_short}"
-  resource_group_name = var.resource_group.name
-  location            = var.resource_group.location
-  sku                 = "PerGB2018"
-  retention_in_days   = 30
-}
-
-resource "azurerm_container_app_environment" "this" {
-  name                       = "cae-${var.prefix}-${var.env}-${var.location_short}"
-  resource_group_name        = var.resource_group.name
-  location                   = var.resource_group.location
-  logs_destination           = "log-analytics"
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
-}
+# The API in one region of one environment, in the region's shared Container Apps environment
+# (infra/container-apps.tf). The image is deployed by the api-deploy pipeline; Terraform only sets the first one.
 
 # Name ≤ 32 characters, hence the short region code.
 resource "azurerm_container_app" "api" {
   name                         = "ca-${var.prefix}-api-${var.env}-${var.location_short}"
   resource_group_name          = var.resource_group.name
-  container_app_environment_id = azurerm_container_app_environment.this.id
+  container_app_environment_id = var.container_app_environment.id
   revision_mode                = "Single"
 
   # Pulls from the shared ACR with this identity (AcrPull), no registry password.
@@ -60,5 +44,11 @@ resource "azurerm_container_app" "api" {
   # api-deploy owns the image tag after the first apply.
   lifecycle {
     ignore_changes = [template[0].container[0].image]
+
+    # The app runs in the environment's region; keep its resource group in the same one.
+    precondition {
+      condition     = var.container_app_environment.location == var.resource_group.location
+      error_message = "The Container Apps environment and the app's resource group must be in the same region."
+    }
   }
 }

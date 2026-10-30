@@ -9,9 +9,17 @@ variable "env" {
 }
 
 variable "resource_group" {
-  description = "Regional resource group for this environment and region. Its location is the region of every resource here."
+  description = "Regional resource group for this environment and region."
   type = object({
     name     = string
+    location = string
+  })
+}
+
+variable "container_app_environment" {
+  description = "The region's shared Container Apps environment (infra/container-apps.tf)."
+  type = object({
+    id       = string
     location = string
   })
 }
