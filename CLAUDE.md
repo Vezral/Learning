@@ -55,8 +55,8 @@ sake.
 
 - `eastus2` — primary region for **all global/shared resources** (state store, identities, resource-group metadata,
   the single shared Basic ACR).
-- `southeastasia` — secondary region. The dev and prod Container Apps run here too and pull images cross-region from
-  eastus2.
+- `southeastasia` — secondary region, **not used yet**: the free trial allows one Container Apps environment per
+  region and few in total (see *Environments*). When added, apps there pull images cross-region from eastus2.
 
 ## Environments
 
@@ -72,17 +72,24 @@ sake.
   can't limit Contributor by resource-group name either.
 - What does separate dev and prod: their own state (`learning-<env>.tfstate`), their own `terraform-infra-<env>`
   approval environment, and their own deploy identity (`sc-learning-deploy-<env>`, Container Apps Contributor on
-  that environment's resource groups only).
+  that environment's resource groups, plus on the shared Container Apps environment for its join check).
 - **Shared** resource groups: `rg-learning-tfstate` (state store, bootstrap) and `rg-learning` (the shared ACR,
   `infra`).
-- **dev** and **prod**, each with Container Apps in **eastus2 and southeastasia**, in their own resource groups
+- **dev** and **prod**, each with a Container App in **eastus2 only for now**, in their own resource groups
   (`rg-learning-<env>-<region>`), created by the environment's own stack (`infra/environments/<env>`). Both scale to
   zero when idle.
+- **One Container Apps environment per region, shared by dev and prod** (`cae-learning-eus2` + its Log Analytics
+  workspace in `rg-learning`, `infra/container-apps.tf`). The free-trial subscription allows **one managed
+  environment per region** (`ManagedEnvironmentCount` limit 1) and few in total
+  (`MaxNumberOfGlobalEnvironmentsInSubExceeded`), so dev and prod can't each have their own. The target is one per
+  environment and region (in that environment's subscription). southeastasia is out for the same reason. To add it,
+  extend `app_locations` (`infra/variables.tf`), `locations` (`infra/modules/environment`) and the regions in
+  `pipelines/api-deploy.yml`.
 - One shared ACR (`rg-learning`, eastus2) for all environments: build once, deploy the same immutable
   `<YYYYMMDD>.<n>` tag to dev, then to prod after approval. No geo-replication, no global front door.
 - `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments (created by hand) for gates and
-  deployment history. The prod deploy approval is on `app-prod-eastus2` only (one approval per release; southeastasia
-  follows it).
+  deployment history. The prod deploy approval is on `app-prod-eastus2` (with a second region, only there: one
+  approval per release, the other region follows it).
 - Moving to a subscription per environment: give each environment stack its own Terraform identity, service
   connection and state container (bootstrap), and swap resource-group scopes for subscription scopes.
 
@@ -93,14 +100,15 @@ sake.
   identity's access is scoped to it) and `tfstate-bootstrap` container (its own state, admin group only); and the
   Terraform identity's Azure roles (`terraform-identity.tf`). Applied locally only.
 - `infra/` — shared platform stack: `rg-learning`, Basic ACR (eastus2), the build identity with its federated
-  credential and role assignments, and its `sc-learning-build` service connection (`devops.tf`).
+  credential and role assignments, its `sc-learning-build` service connection (`devops.tf`), and the shared
+  Container Apps environment + Log Analytics workspace per app region (`container-apps.tf`).
 - `infra/environments/dev/`, `infra/environments/prod/` — thin root stacks (own backend key, providers) that call
   `infra/modules/environment` with `env = "<env>"`. They differ only in those two values.
 - `infra/modules/environment/` — one environment: resource group per region, app identity (`AcrPull` on the shared
   ACR), deploy identity with its federated credential, role assignments and `sc-learning-deploy-<env>`, and
   `app-region` for every region.
-- `infra/modules/app-region/` — one region: Log Analytics workspace, Container Apps environment (consumption) and
-  the API Container App (`ca-learning-api-<env>-<eus2|sea>`). The image is set once (`api:latest`) and then owned by
+- `infra/modules/app-region/` — one region: the API Container App (`ca-learning-api-<env>-<eus2|sea>`) in the
+  region's shared Container Apps environment. The image is set once (`api:latest`) and then owned by
   `api-deploy` (`ignore_changes`).
 - `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<YYYYMMDD>.<n>` + `latest`) to the
   shared ACR when image inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
@@ -109,8 +117,8 @@ sake.
 - `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (`shared`), then dev, then prod, each
   through `pipelines/templates/terraform.yml`. A stack is planned only after the previous one was applied or had no
   changes.
-- `pipelines/api-deploy.yml` — triggered by `api-build-push` on `main`: deploys its tag to dev (both regions), then
-  to prod after approval (eastus2, then southeastasia), with `az containerapp update` and a smoke test against the
+- `pipelines/api-deploy.yml` — triggered by `api-build-push` on `main`: deploys its tag to dev, then to prod
+  after approval (one region per stage for now; a later region is deployed `after` eastus2), with `az containerapp update` and a smoke test against the
   new revision (`pipelines/templates/app-deploy.yml`). A manual run with an older build rolls back.
 - `pipelines/vars/shared.yml` — variable template with the shared resources' names and IDs, used by every pipeline.
   `pipelines/vars/dev.yml` / `prod.yml` hold per-environment values (prefixed with the env name, because all are
@@ -131,9 +139,10 @@ See `infra/README.md` for the runbook.
     created).
   - `pipelines/vars/shared.yml` holds the real values.
 - **Written, not yet applied (2026-10-30):** dev/prod Container Apps (`infra/environments/`, `infra/modules/`),
-  `terraform-infra` stages `dev` and `prod`, and the `api-deploy` pipeline. `terraform validate` passes. Next: follow
-  `infra/README.md` (create `terraform-infra-dev` / `-prod` with approvals **before** merging, run
-  `terraform-infra`, then step 5), and update this status.
+  `terraform-infra` stages `dev` and `prod`, and the `api-deploy` pipeline. `terraform validate` passes. The first
+  dev apply failed on the Container Apps environment quota, so the code was changed to one shared environment in
+  eastus2 only. Next: delete the failed `cae-learning-dev-*` environments, re-run `terraform-infra`, then
+  `infra/README.md` step 5, and update this status.
 - **Deferred ideas:** OCI *annotations* (`docker buildx --annotation`) so the commit shows in the ACR portal; a push
   step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).
 

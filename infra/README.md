@@ -3,8 +3,8 @@
 | Stack | Contains | State container / key | Pipeline |
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account and its containers, state access for the admin group, Azure roles for the Terraform identity | `tfstate-bootstrap` / `bootstrap.tfstate` | none — **run locally** |
-| `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build` | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
-| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): `rg-learning-<env>-<region>`, the app identity (`AcrPull`), the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`modules/app-region`) Log Analytics, a Container Apps environment and the API Container App | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
+| `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build`, and per app region a Log Analytics workspace + Container Apps environment shared by dev and prod (`container-apps.tf`) | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
+| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): `rg-learning-<env>-<region>`, the app identity (`AcrPull`), the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`modules/app-region`) the API Container App | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
 Bootstrap holds the state store and the Terraform identity's own permissions, which no stack it applies may grant
 to itself. Every other resource group and role assignment is in the shared platform stack (`.`).
@@ -15,8 +15,11 @@ to itself. Every other resource group and role assignment is in the shared platf
   administrator roles and the storage roles that could reach the state store. New roles for `infra` need no
   bootstrap change.
 
-All global resources live in **eastus2**. The dev and prod Container Apps run in **eastus2** and **southeastasia**
-and pull from the shared ACR (cross-region for southeastasia). They scale to zero when idle.
+All global resources live in **eastus2**. The dev and prod Container Apps run in **eastus2 only for now**, and
+scale to zero when idle. The free-trial subscription allows one Container Apps environment per region (and few in
+total), so dev and prod share one environment (`cae-learning-eus2` in `rg-learning`). Their apps, identities and
+resource groups stay separate. To add southeastasia once the subscription allows it, add it to `app_locations`
+(`variables.tf`), `locations` (`modules/environment/variables.tf`) and the regions in `pipelines/api-deploy.yml`.
 
 There is only one subscription, so every stack (shared, dev and prod) is applied by the same Terraform identity
 (`sc-learning-terraform`), and dev and prod are separated by resource group. Each environment has its own state,
@@ -55,7 +58,7 @@ The pipeline YAML refers to these names, so they must match exactly.
 | Service connection | `sc-learning-build` (created by Terraform) | `pipelines/vars/shared.yml` |
 | Service connection | `sc-learning-deploy-dev`, `sc-learning-deploy-prod` (created by Terraform) | `pipelines/vars/dev.yml`, `prod.yml` |
 | Environment | `terraform-infra`, `terraform-infra-dev`, `terraform-infra-prod` | `pipelines/terraform-infra.yml` |
-| Environment | `app-dev-eastus2`, `app-dev-southeastasia`, `app-prod-eastus2`, `app-prod-southeastasia` | `pipelines/api-deploy.yml` |
+| Environment | `app-dev-eastus2`, `app-prod-eastus2` (`app-<env>-<region>`) | `pipelines/api-deploy.yml` |
 | Pipeline | `terraform-infra` (folder `\infra`) | — |
 | Pipeline | `api-build-push` (folder `\app`) | `pipelines/api-deploy.yml` (resource trigger) |
 | Pipeline | `api-deploy` (folder `\app`) | — |
@@ -185,21 +188,21 @@ az acr repository show-tags --name <acr-name> --repository api
 Deploys every successful `api-build-push` run on `main` to dev, then to prod after approval. Needs the dev and prod
 stacks applied (step 3).
 
-1. **Environments** — create **`app-dev-eastus2`**, **`app-dev-southeastasia`**, **`app-prod-eastus2`** and
-   **`app-prod-southeastasia`** (Resource *None*) **before** the first run. On **`app-prod-eastus2`** only, add an
-   **Approval** like in step 3 (*Instructions: Check the app in dev before approving.*). That gives one approval
-   per release: southeastasia deploys once eastus2 is healthy.
+1. **Environments** — create **`app-dev-eastus2`** and **`app-prod-eastus2`** (Resource *None*) **before** the
+   first run. On **`app-prod-eastus2`**, add an **Approval** like in step 3 (*Instructions: Check the app in dev
+   before approving.*). With a second region later, create `app-<env>-southeastasia` without an approval: it
+   deploys once eastus2 is healthy, so there is still one approval per release.
 
 2. **Pipeline** — *New pipeline* → `/pipelines/api-deploy.yml` → **Save** → rename to **`api-deploy`**, folder
    **`\app`**. **Run** it once (it deploys the latest `api-build-push` run) and **Permit**
-   `sc-learning-deploy-dev`, `sc-learning-deploy-prod` and the four environments.
+   `sc-learning-deploy-dev`, `sc-learning-deploy-prod` and both environments.
 
 Check the result:
 
 ```sh
 terraform -chdir=infra/environments/prod output fqdns   # or: az containerapp list -g rg-learning-prod-eastus2
 curl https://<fqdn>/weatherforecast
-az containerapp show -n ca-learning-api-prod-sea -g rg-learning-prod-southeastasia \
+az containerapp show -n ca-learning-api-prod-eus2 -g rg-learning-prod-eastus2 \
   --query "properties.template.containers[0].image" -o tsv   # <acr>.azurecr.io/api:<YYYYMMDD>.<n>
 ```
 

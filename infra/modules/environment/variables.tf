@@ -16,9 +16,10 @@ variable "primary_location" {
 }
 
 variable "locations" {
-  description = "Regions the API runs in. Each needs a short code in main.tf."
+  description = "Regions the API runs in. Each needs a short code in main.tf and a shared Container Apps environment (app_locations in infra/variables.tf)."
   type        = list(string)
-  default     = ["eastus2", "southeastasia"]
+  # eastus2 only: the free-trial subscription allows one Container Apps environment per region and few in total.
+  default = ["eastus2"]
 
   validation {
     condition     = alltrue([for l in var.locations : contains(["eastus2", "southeastasia"], l)])

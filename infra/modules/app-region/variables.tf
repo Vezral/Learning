@@ -8,11 +8,6 @@ variable "env" {
   type        = string
 }
 
-variable "location" {
-  description = "Azure region of this deployment."
-  type        = string
-}
-
 variable "location_short" {
   description = "Short region code used in names with a length limit, e.g. eus2."
   type        = string
@@ -20,6 +15,11 @@ variable "location_short" {
 
 variable "resource_group_name" {
   description = "Resource group for this environment and region."
+  type        = string
+}
+
+variable "container_app_environment_id" {
+  description = "ID of the region's shared Container Apps environment. The app runs in its region."
   type        = string
 }
 

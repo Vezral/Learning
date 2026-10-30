@@ -15,6 +15,17 @@ variable "replica_locations" {
   }
 }
 
+variable "app_locations" {
+  description = "Regions with a shared Container Apps environment. Keep in sync with locations in infra/modules/environment."
+  type        = list(string)
+  default     = ["eastus2"]
+
+  validation {
+    condition     = alltrue([for l in var.app_locations : contains(["eastus2", "southeastasia"], l)])
+    error_message = "Add a short code for the new region to local.location_short in container-apps.tf, then to this list."
+  }
+}
+
 variable "prefix" {
   description = "Short lowercase alphanumeric name used in resource names."
   type        = string
