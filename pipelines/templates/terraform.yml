@@ -57,10 +57,16 @@ stages:
             condition: and(succeeded(), eq(variables['plan.hasChanges'], 'true'))
 
   # Skipped when the plan has no changes, so the environment history only shows real applies.
+  # Checks the Plan result explicitly: succeeded() looks at the whole upstream graph, so an earlier stack's skipped
+  # Apply would skip this one too.
   - stage: Apply_${{ parameters.name }}
     displayName: Apply ${{ parameters.name }}
     dependsOn: Plan_${{ parameters.name }}
-    condition: and(succeeded(), eq(dependencies.Plan_${{ parameters.name }}.outputs['Plan.plan.hasChanges'], 'true'))
+    condition: >-
+      and(
+        eq(dependencies.Plan_${{ parameters.name }}.result, 'Succeeded'),
+        eq(dependencies.Plan_${{ parameters.name }}.outputs['Plan.plan.hasChanges'], 'true')
+      )
     jobs:
       - deployment: Apply
         environment: ${{ parameters.environment }}

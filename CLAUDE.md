@@ -159,6 +159,9 @@ See `infra/README.md` for the runbook.
   file and commit it.
 - **Create an Azure DevOps environment and its approval before the first pipeline run that uses it.** A deployment
   job auto-creates a missing environment *without* checks, so the first Apply would run unapproved.
+- **Don't use `succeeded()` in a stage condition after a stage that may be skipped.** For stages it checks the whole
+  upstream graph, so a skipped `Apply_shared` (no changes) also skipped `Apply_dev` / `Apply_prod`. Check
+  `dependencies.<stage>.result` explicitly (`pipelines/templates/terraform.yml`).
 - **Image labels aren't shown in the ACR portal** (they live in the config blob, not the manifest). Read them with
   `docker buildx imagetools inspect <acr>.azurecr.io/api:<tag> --format '{{json .Image.Config.Labels}}'`.
 - **`az` errors with "Resource group 'learn-…' could not be found"**: a stale CLI default group from a Learn sandbox.
