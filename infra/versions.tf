@@ -18,6 +18,7 @@ terraform {
 
   # Remaining settings come from backend.hcl: terraform init -backend-config=../backend.hcl
   backend "azurerm" {
+    container_name   = "tfstate"
     key              = "learning.tfstate"
     use_azuread_auth = true
   }

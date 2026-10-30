@@ -48,8 +48,7 @@ steps:
         export ARM_SUBSCRIPTION_ID="$(az account show --query id --output tsv)"
         terraform init -input=false -lockfile=readonly \
           -backend-config="resource_group_name=$(backendResourceGroup)" \
-          -backend-config="storage_account_name=$(backendStorageAccount)" \
-          -backend-config="container_name=$(backendContainer)"
+          -backend-config="storage_account_name=$(backendStorageAccount)"
         ${{ parameters.script }}
     env:
       ARM_OIDC_AZURE_SERVICE_CONNECTION_ID: $(terraformServiceConnectionId)

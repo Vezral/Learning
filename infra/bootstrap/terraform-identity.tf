@@ -3,16 +3,15 @@
 # sc-<prefix>-terraform service connection are created click-ops by the Azure DevOps service connection wizard —
 # see ../README.md.
 
-data "azurerm_subscription" "current" {}
-
 locals {
-  # Built-in roles Terraform may grant: AcrPush, Reader, Storage Blob Data Contributor.
-  assignable_role_ids = "8311e382-0749-4cb8-b61a-304f252e45ec, acdd72a7-3385-48ef-bd42-f606fba81ae7, ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+  # Built-in roles Terraform may grant: AcrPush, Reader. Add a role here only when infra needs it.
+  assignable_role_ids = "8311e382-0749-4cb8-b61a-304f252e45ec, acdd72a7-3385-48ef-bd42-f606fba81ae7"
 }
 
-# Least privilege instead of Owner: may only create/delete assignments of the roles above.
+# Least privilege instead of Owner: may only create/delete assignments of the roles above, and only inside the
+# resource groups it manages, so it can't grant anything on the state store.
 resource "azurerm_role_assignment" "terraform_rbac_admin" {
-  scope                = data.azurerm_subscription.current.id
+  scope                = azurerm_resource_group.shared.id
   role_definition_name = "Role Based Access Control Administrator"
   principal_id         = var.terraform_principal_object_id
   principal_type       = "ServicePrincipal"
@@ -40,8 +39,9 @@ resource "azurerm_role_assignment" "terraform_rbac_admin" {
   EOT
 }
 
+# The tfstate container only, not the account: bootstrap's own state is out of reach.
 resource "azurerm_role_assignment" "terraform_state" {
-  scope                = azurerm_storage_account.tfstate.id
+  scope                = azurerm_storage_container.tfstate.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = var.terraform_principal_object_id
   principal_type       = "ServicePrincipal"

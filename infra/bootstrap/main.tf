@@ -42,8 +42,20 @@ resource "azurerm_storage_account" "tfstate" {
   }
 }
 
+# State of the pipeline-applied stacks. The Terraform identity has access to this container only.
 resource "azurerm_storage_container" "tfstate" {
   name                  = "tfstate"
+  storage_account_id    = azurerm_storage_account.tfstate.id
+  container_access_type = "private"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# State of this stack. Only the admin group (account-wide access below) can reach it.
+resource "azurerm_storage_container" "bootstrap" {
+  name                  = "tfstate-bootstrap"
   storage_account_id    = azurerm_storage_account.tfstate.id
   container_access_type = "private"
 

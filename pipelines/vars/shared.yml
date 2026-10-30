@@ -3,10 +3,9 @@
 # Per-environment values go in test.yml / prod.yml next to this file (test/prod phase).
 
 variables:
-  # State store: terraform -chdir=infra/bootstrap output
+  # State store: terraform -chdir=infra/bootstrap output. Each stack sets its container and key in its backend block.
   backendResourceGroup: rg-learning-tfstate
   backendStorageAccount: stlearningtfstatebkiu2t
-  backendContainer: tfstate
 
   # Service connections. The names are used at compile time (azureSubscription).
   # sc-learning-terraform is created by hand; its ID: open it in Project settings → Service connections, the URL ends

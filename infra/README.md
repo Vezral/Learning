@@ -1,9 +1,12 @@
 # Infrastructure
 
-| Stack | Contains | State key | Pipeline |
+| Stack | Contains | State container / key | Pipeline |
 | --- | --- | --- | --- |
-| `bootstrap/` | State storage account, Azure roles for the Terraform identity | `bootstrap.tfstate` | none — **run locally** |
-| `.` | Shared Basic ACR (`eastus2`), build identity + its federated credential + `sc-learning-build` | `learning.tfstate` | `terraform-infra` |
+| `bootstrap/` | State storage account, resource group `rg-learning`, Azure roles for the Terraform identity | `tfstate-bootstrap` / `bootstrap.tfstate` | none — **run locally** |
+| `.` | Shared Basic ACR (`eastus2`), build identity + its federated credential + `sc-learning-build` | `tfstate` / `learning.tfstate` | `terraform-infra` |
+
+The Terraform identity can read and write the `tfstate` container only, and can only grant roles inside the resource
+groups bootstrap creates for it. Bootstrap's own state is reachable by the admin group only.
 
 All global resources live in **eastus2**.
 
@@ -120,7 +123,6 @@ without the approval check, and the first Apply runs unapproved.
    | --- | --- |
    | `backendResourceGroup` | `terraform -chdir=bootstrap output -raw resource_group_name` |
    | `backendStorageAccount` | `terraform -chdir=bootstrap output -raw storage_account_name` |
-   | `backendContainer` | `terraform -chdir=bootstrap output -raw container_name` |
    | `terraformServiceConnectionId` | ID of `sc-learning-terraform`: open it, the URL ends in `resourceId=<id>` |
 
    None of these is secret. Commit and push to `main`.
@@ -168,6 +170,53 @@ terraform init -backend-config=../backend.hcl
 terraform plan
 terraform apply
 ```
+
+## One-off: separate bootstrap state and scope the Terraform identity (2026-10)
+
+Existing setups only; a fresh setup from step 1 already ends up like this. It moves bootstrap's state into its own
+`tfstate-bootstrap` container, moves `rg-learning` from `infra` to bootstrap, and narrows the Terraform identity's
+roles to the `tfstate` container and `rg-learning`. Merge the change to `main` first, then from an up-to-date `main`:
+
+```sh
+export ARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+
+# 1. Delete the container_name line from backend.hcl (see backend.hcl.example).
+
+# 2. Bootstrap, still on its old state location: adopt rg-learning, create the new container, re-scope the roles
+cd infra/bootstrap
+terraform init -reconfigure -backend-config=../backend.hcl -backend-config="container_name=tfstate"
+MSYS_NO_PATHCONV=1 terraform import azurerm_resource_group.shared \
+  "/subscriptions/$ARM_SUBSCRIPTION_ID/resourceGroups/rg-learning"
+terraform plan    # import done; adds the container; replaces terraform_rbac_admin and terraform_state
+terraform apply -target=azurerm_resource_group.shared -target=azurerm_storage_container.bootstrap \
+  -target=azurerm_role_assignment.terraform_rbac_admin
+
+# The old terraform_state assignment sits on the locked storage account, so the lock blocks its delete
+# (409 ScopeLocked). Remove the lock, replace only that assignment, then a full apply recreates the lock.
+account=$(terraform output -raw storage_account_name)
+az lock delete --name lock-learning-tfstate --resource-group rg-learning-tfstate \
+  --resource-name "$account" --resource-type Microsoft.Storage/storageAccounts
+terraform apply -target=azurerm_role_assignment.terraform_state
+terraform apply   # recreates the lock
+
+# 3. Move bootstrap's state into the new container
+terraform init -migrate-state -backend-config=../backend.hcl
+terraform plan    # must say: No changes
+
+# 4. Delete the old copy (and its versions) so nothing reads it by mistake. Soft delete keeps it 30 more days,
+#    unreadable unless undeleted.
+az storage blob delete --auth-mode login --account-name "$account" -c tfstate -n bootstrap.tfstate
+for v in $(az storage blob list --auth-mode login --account-name "$account" -c tfstate \
+    --prefix bootstrap.tfstate --include v --query "[].versionId" -o tsv); do
+  # az storage blob delete has no --version-id, so call the Blob REST API directly.
+  az rest --method delete --resource https://storage.azure.com --headers x-ms-version=2021-08-06 \
+    --url "https://$account.blob.core.windows.net/tfstate/bootstrap.tfstate?versionid=$v"
+done
+```
+
+5. Run `terraform-infra` (merging already triggers it). The Plan must show only `azurerm_resource_group.this` being
+   **removed from state** (not destroyed) and no other changes. Approve it. The `removed` block in `main.tf` can be
+   deleted in a later change.
 
 ## Break-glass for infra (local run)
 

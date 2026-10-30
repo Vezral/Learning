@@ -54,7 +54,8 @@ sake.
 
 - **Single subscription** (Azure free trial — multiple subscriptions aren't available). Everything — shared resources,
   test and prod — lives in the current subscription; environments are isolated by **resource group**, not subscription.
-- **Shared** resource groups: `rg-learning-tfstate` (state store) and `rg-learning` (the shared ACR).
+- **Shared** resource groups: `rg-learning-tfstate` (state store) and `rg-learning` (the shared ACR), both created by
+  bootstrap; `infra` reads `rg-learning` with a data source.
 - **test** and **prod**, each with Container Apps in **eastus2 and southeastasia**, in their own resource groups
   (e.g. `rg-learning-test-eastus2`, `rg-learning-prod-southeastasia`), created by bootstrap.
 - One shared ACR (`rg-learning`, eastus2) for all environments: build once, deploy the same immutable
@@ -69,7 +70,9 @@ sake.
 ## Layout
 
 - `Api/` — ASP.NET Core (.NET 10) API; `Api/Dockerfile` builds with the repo root as context.
-- `infra/bootstrap/` — state store and Azure roles for the (click-ops) Terraform identity. Applied locally only.
+- `infra/bootstrap/` — state store, the resource groups the Terraform identity manages (`rg-learning`), and that
+  identity's Azure roles, scoped to those groups and to the `tfstate` container. Applied locally only; its own state is
+  in the separate `tfstate-bootstrap` container, which only the admin group can reach.
 - `infra/` — shared Basic ACR (eastus2), the build identity with its federated credential, and its `sc-learning-build`
   service connection (`devops.tf`).
 - `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<YYYYMMDD>.<n>` + `latest`) to the
@@ -104,6 +107,12 @@ See `infra/README.md` for the runbook.
 - **The Terraform identity's role allow-list** (`assignable_role_ids` in `infra/bootstrap/terraform-identity.tf`)
   limits which roles `infra` can grant. New roles (e.g. `AcrPull`) must be added there first — a bootstrap change,
   applied locally.
+- **Each stack sets its own state `container_name` and `key` in its backend block.** `backend.hcl` and the pipeline
+  pass only the resource group and storage account; a `container_name` there would override the stack's own.
+- **The state storage account's `CanNotDelete` lock also blocks deleting role assignments scoped to it** (409
+  `ScopeLocked`). To remove or re-scope one: `az lock delete` the lock, `terraform apply -target=` the assignment,
+  then a full apply recreates the lock. Run them as separate applies so the lock isn't recreated in parallel with the
+  delete. Creating assignments is not blocked.
 - **Names and IDs in `pipelines/vars/shared.yml` must match what was created by hand or by Terraform.** After a
   rebuild, the state storage account and ACR get new random suffixes and the service connection a new ID: update the
   file and commit it.

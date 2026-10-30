@@ -1,5 +1,5 @@
 variable "primary_location" {
-  description = "Primary region for global resources (resource group, ACR home, identities)."
+  description = "Primary region for global resources. The resource group (and so the ACR home) comes from bootstrap."
   type        = string
   default     = "eastus2"
 }
