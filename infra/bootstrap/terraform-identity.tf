@@ -3,15 +3,39 @@
 # sc-<prefix>-terraform service connection are created click-ops by the Azure DevOps service connection wizard —
 # see ../README.md.
 
+data "azurerm_subscription" "current" {}
+
+# Roles Terraform may never grant. Everything else is allowed, so infra can grant new roles without a bootstrap change.
 locals {
-  # Built-in roles Terraform may grant: AcrPush, Reader. Add a role here only when infra needs it.
-  assignable_role_ids = "8311e382-0749-4cb8-b61a-304f252e45ec, acdd72a7-3385-48ef-bd42-f606fba81ae7"
+  denied_roles = [
+    # Privileged administrator roles: could grant more than the Terraform identity has.
+    "Owner",
+    "Contributor",
+    "User Access Administrator",
+    "Role Based Access Control Administrator",
+    # Could reach the state store, including bootstrap's own state (data roles, or account keys).
+    "Storage Blob Data Owner",
+    "Storage Blob Data Contributor",
+    "Storage Blob Data Reader",
+    "Storage Account Contributor",
+    "Storage Account Key Operator Service Role",
+    "Reader and Data Access",
+  ]
+
+  # role_definition_id is the full /providers/.../roleDefinitions/<guid> path; conditions need the bare GUID.
+  denied_role_ids = join(", ", [for r in data.azurerm_role_definition.denied : basename(r.role_definition_id)])
 }
 
-# Least privilege instead of Owner: may only create/delete assignments of the roles above, and only inside the
-# resource groups it manages, so it can't grant anything on the state store.
+data "azurerm_role_definition" "denied" {
+  for_each = toset(local.denied_roles)
+
+  name = each.value
+}
+
+# Least privilege instead of Owner: may create/delete assignments of any role except those above. Subscription scope,
+# because infra creates the resource groups it manages.
 resource "azurerm_role_assignment" "terraform_rbac_admin" {
-  scope                = azurerm_resource_group.shared.id
+  scope                = data.azurerm_subscription.current.id
   role_definition_name = "Role Based Access Control Administrator"
   principal_id         = var.terraform_principal_object_id
   principal_type       = "ServicePrincipal"
@@ -23,7 +47,7 @@ resource "azurerm_role_assignment" "terraform_rbac_admin" {
      )
      OR
      (
-      @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.assignable_role_ids}}
+      @Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAllValues:GuidNotEquals {${local.denied_role_ids}}
      )
     )
     AND
@@ -33,7 +57,7 @@ resource "azurerm_role_assignment" "terraform_rbac_admin" {
      )
      OR
      (
-      @Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.assignable_role_ids}}
+      @Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAllValues:GuidNotEquals {${local.denied_role_ids}}
      )
     )
   EOT

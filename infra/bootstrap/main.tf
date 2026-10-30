@@ -1,4 +1,5 @@
-# Remote state store for every Terraform stack in this repo.
+# Remote state store for every Terraform stack in this repo. The Terraform identity's permissions are in
+# terraform-identity.tf; all other resource groups and role assignments belong to the infra stack.
 
 resource "random_string" "suffix" {
   length  = 6
@@ -62,14 +63,6 @@ resource "azurerm_storage_container" "bootstrap" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-# Blocks deletion from anywhere (portal, CLI, Terraform) until the lock is removed.
-resource "azurerm_management_lock" "tfstate" {
-  name       = "lock-${var.prefix}-tfstate"
-  scope      = azurerm_storage_account.tfstate.id
-  lock_level = "CanNotDelete"
-  notes      = "Holds Terraform state for all stacks."
 }
 
 # People get state access through group membership in Entra, not per-user assignments.

@@ -4,26 +4,17 @@ resource "random_string" "suffix" {
   upper   = false
 }
 
-# Created by bootstrap, which scopes the Terraform identity's role-assignment rights to it.
-data "azurerm_resource_group" "this" {
-  name = "rg-${var.prefix}"
-}
-
-# The resource group moved to bootstrap; forget it here without deleting it. Can be removed once applied.
-removed {
-  from = azurerm_resource_group.this
-
-  lifecycle {
-    destroy = false
-  }
+resource "azurerm_resource_group" "this" {
+  name     = "rg-${var.prefix}"
+  location = var.primary_location
 }
 
 # Single registry shared by all environments and regions. Without replicas, workloads in other regions pull
 # cross-region from eastus2. Set replica_locations (and acr_sku = "Premium") to geo-replicate instead.
 resource "azurerm_container_registry" "this" {
   name                    = "acr${var.prefix}${random_string.suffix.result}"
-  resource_group_name     = data.azurerm_resource_group.this.name
-  location                = data.azurerm_resource_group.this.location
+  resource_group_name     = azurerm_resource_group.this.name
+  location                = azurerm_resource_group.this.location
   sku                     = var.acr_sku
   admin_enabled           = false
   zone_redundancy_enabled = var.acr_sku == "Premium"
@@ -41,8 +32,8 @@ resource "azurerm_container_registry" "this" {
 # Identity the app pipeline pushes images as, via workload identity federation (no secrets).
 resource "azurerm_user_assigned_identity" "build" {
   name                = "id-${var.prefix}-build"
-  resource_group_name = data.azurerm_resource_group.this.name
-  location            = data.azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  location            = azurerm_resource_group.this.location
 }
 
 # Trusts tokens Azure DevOps issues for the sc-<prefix>-build service connection (devops.tf).
