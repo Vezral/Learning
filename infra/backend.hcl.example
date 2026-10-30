@@ -1,6 +1,7 @@
-# Shared by both stacks. Each stack sets its own container_name and key in its backend block; don't add them here,
+# Shared by every stack. Each stack sets its own container_name and key in its backend block; don't add them here,
 # they would override it. Copy to backend.hcl and fill in from
-# `terraform output` in ./bootstrap:  terraform init -backend-config=../backend.hcl (bootstrap)
-#                                     terraform init -backend-config=backend.hcl    (infra)
+# `terraform output` in ./bootstrap:  terraform init -backend-config=../backend.hcl    (bootstrap)
+#                                     terraform init -backend-config=backend.hcl       (infra)
+#                                     terraform init -backend-config=../../backend.hcl (environments/<env>)
 resource_group_name  = "rg-learning-tfstate"
 storage_account_name = "stlearningtfstateXXXXXX"

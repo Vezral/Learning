@@ -1,0 +1,6 @@
+# prod environment values. Nothing here is secret. Names are prefixed with the environment because every
+# environment's file is included at pipeline level (compile time).
+
+variables:
+  # Created by Terraform (infra/modules/environment).
+  prodDeployServiceConnection: sc-learning-deploy-prod

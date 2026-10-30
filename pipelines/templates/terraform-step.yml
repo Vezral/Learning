@@ -2,6 +2,7 @@
 # The azurerm and azuredevops providers and the azurerm backend authenticate with OIDC (workload identity federation)
 # — no secrets.
 # The backend* and terraformServiceConnectionId variables come from the pipeline's variable template (../vars/).
+# tfVars become TF_VAR_<key> environment variables, i.e. input variables of the stack.
 
 parameters:
   - name: name
@@ -14,6 +15,9 @@ parameters:
     type: string
   - name: serviceConnection
     type: string
+  - name: tfVars
+    type: object
+    default: {}
   - name: terraformVersion
     type: string
     default: 1.16.6
@@ -54,3 +58,5 @@ steps:
       ARM_OIDC_AZURE_SERVICE_CONNECTION_ID: $(terraformServiceConnectionId)
       ARM_ADO_PIPELINE_SERVICE_CONNECTION_ID: $(terraformServiceConnectionId)
       SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      ${{ each tfVar in parameters.tfVars }}:
+        TF_VAR_${{ tfVar.key }}: ${{ tfVar.value }}

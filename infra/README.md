@@ -3,7 +3,8 @@
 | Stack | Contains | State container / key | Pipeline |
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account and its containers, state access for the admin group, Azure roles for the Terraform identity | `tfstate-bootstrap` / `bootstrap.tfstate` | none — **run locally** |
-| `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build` | `tfstate` / `learning.tfstate` | `terraform-infra` |
+| `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build` | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
+| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): `rg-learning-<env>-<region>`, the app identity (`AcrPull`), the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`modules/app-region`) Log Analytics, a Container Apps environment and the API Container App | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
 Bootstrap holds the state store and the Terraform identity's own permissions, which no stack it applies may grant
 to itself. Every other resource group and role assignment is in the shared platform stack (`.`).
@@ -14,11 +15,18 @@ to itself. Every other resource group and role assignment is in the shared platf
   administrator roles and the storage roles that could reach the state store. New roles for `infra` need no
   bootstrap change.
 
-All global resources live in **eastus2**.
+All global resources live in **eastus2**. The dev and prod Container Apps run in **eastus2** and **southeastasia**
+and pull from the shared ACR (cross-region for southeastasia). They scale to zero when idle.
+
+There is only one subscription, so every stack (shared, dev and prod) is applied by the same Terraform identity
+(`sc-learning-terraform`), and dev and prod are separated by resource group. Each environment has its own state,
+its own approval environment and its own deploy identity, which can only update that environment's apps. With a
+subscription per environment, each would get its own Terraform identity too (see `CLAUDE.md`).
 
 - **`infra` changes** go through a PR to `main`: `terraform-infra` runs **Plan**, waits for approval on the
-  `terraform-infra` environment, then **Apply**s the saved plan. *Pipelines → Environments* shows when it was last
-  applied.
+  `terraform-infra` environment, then **Apply**s the saved plan, and does the same for dev
+  (`terraform-infra-dev`) and then prod (`terraform-infra-prod`). A stack with no changes skips its Apply, and the
+  next stack is planned right away. *Pipelines → Environments* shows when each was last applied.
 - **`bootstrap` changes** are applied locally by a member of `sg-learning-terraform-admins`, after the change is
   merged to `main` (see *Changing bootstrap*). Its state is remote and state-locked (blob lease), so only one person
   can apply at a time.
@@ -45,9 +53,12 @@ The pipeline YAML refers to these names, so they must match exactly.
 | Entra group | `sg-learning-terraform-admins` | bootstrap (state access), approvals |
 | Service connection | `sc-learning-terraform` | `pipelines/vars/shared.yml` |
 | Service connection | `sc-learning-build` (created by Terraform) | `pipelines/vars/shared.yml` |
-| Environment | `terraform-infra` | `pipelines/terraform-infra.yml` |
+| Service connection | `sc-learning-deploy-dev`, `sc-learning-deploy-prod` (created by Terraform) | `pipelines/vars/dev.yml`, `prod.yml` |
+| Environment | `terraform-infra`, `terraform-infra-dev`, `terraform-infra-prod` | `pipelines/terraform-infra.yml` |
+| Environment | `app-dev-eastus2`, `app-dev-southeastasia`, `app-prod-eastus2`, `app-prod-southeastasia` | `pipelines/api-deploy.yml` |
 | Pipeline | `terraform-infra` (folder `\infra`) | — |
-| Pipeline | `api-build-push` (folder `\app`) | — |
+| Pipeline | `api-build-push` (folder `\app`) | `pipelines/api-deploy.yml` (resource trigger) |
+| Pipeline | `api-deploy` (folder `\app`) | — |
 
 ## 1. Click-ops (before the first bootstrap)
 
@@ -133,8 +144,9 @@ without the approval check, and the first Apply runs unapproved.
 
    None of these is secret. Commit and push to `main`.
 
-2. **Environment** — *Pipelines → Environments → New environment* → name **`terraform-infra`**, Resource *None*.
-   Then *⋮ → Approvals and checks → + → Approvals*:
+2. **Environments** — *Pipelines → Environments → New environment* → name **`terraform-infra`**, Resource *None*.
+   Repeat for **`terraform-infra-dev`** and **`terraform-infra-prod`**. On each: *⋮ → Approvals and checks → + →
+   Approvals*:
    - Approvers: **`[Learning]\Project Administrators`** (contains `sg-learning-terraform-admins`)
    - Instructions: *Review the Plan stage output before approving.*
    - Timeout: 1 day
@@ -145,9 +157,13 @@ without the approval check, and the first Apply runs unapproved.
    `/pipelines/terraform-infra.yml` → **Save** (from the *Run* dropdown, not Run). Then *⋮ → Rename/move* → name
    **`terraform-infra`**, folder **`\infra`**.
 
-4. **Run** it. The first run asks you to **Permit** the service connection and the environment.
-   Approve the Apply once you've reviewed the plan. This creates the ACR, the build identity, its federated credential
-   and the `sc-learning-build` service connection.
+4. **Run** it. The first run asks you to **Permit** the service connection and each environment.
+   Approve each Apply once you've reviewed its plan. `shared` creates the ACR, the build identity, its federated
+   credential and the `sc-learning-build` service connection. `dev` and `prod` each create the environment's
+   resource groups, identities, `sc-learning-deploy-<env>` and Container Apps.
+
+   The apps start from `api:latest`, which step 4 pushes. On a rebuild from scratch, reject the `dev` Apply on this
+   first run, and re-run the pipeline after step 4.
 
 ## 4. `api-build-push` pipeline (Azure DevOps, by hand)
 
@@ -163,6 +179,31 @@ Check the result:
 az acr show --name <acr-name> --query "{sku:sku.name, location:location}" -o table   # Basic, eastus2
 az acr repository show-tags --name <acr-name> --repository api
 ```
+
+## 5. `api-deploy` pipeline (Azure DevOps, by hand)
+
+Deploys every successful `api-build-push` run on `main` to dev, then to prod after approval. Needs the dev and prod
+stacks applied (step 3).
+
+1. **Environments** — create **`app-dev-eastus2`**, **`app-dev-southeastasia`**, **`app-prod-eastus2`** and
+   **`app-prod-southeastasia`** (Resource *None*) **before** the first run. On **`app-prod-eastus2`** only, add an
+   **Approval** like in step 3 (*Instructions: Check the app in dev before approving.*). That gives one approval
+   per release: southeastasia deploys once eastus2 is healthy.
+
+2. **Pipeline** — *New pipeline* → `/pipelines/api-deploy.yml` → **Save** → rename to **`api-deploy`**, folder
+   **`\app`**. **Run** it once (it deploys the latest `api-build-push` run) and **Permit**
+   `sc-learning-deploy-dev`, `sc-learning-deploy-prod` and the four environments.
+
+Check the result:
+
+```sh
+terraform -chdir=infra/environments/prod output fqdns   # or: az containerapp list -g rg-learning-prod-eastus2
+curl https://<fqdn>/weatherforecast
+az containerapp show -n ca-learning-api-prod-sea -g rg-learning-prod-southeastasia \
+  --query "properties.template.containers[0].image" -o tsv   # <acr>.azurecr.io/api:<YYYYMMDD>.<n>
+```
+
+To roll back, *Run pipeline* on `api-deploy` → *Resources* → `build` → pick an older `api-build-push` run.
 
 ## Changing bootstrap
 
@@ -189,6 +230,14 @@ cd infra
 terraform init -backend-config=backend.hcl
 terraform plan
 terraform apply
+```
+
+The dev and prod stacks also need the ACR name:
+
+```sh
+cd infra/environments/dev                  # or prod
+terraform init -backend-config=../../backend.hcl
+terraform plan -var acr_name=<acrName from pipelines/vars/shared.yml>
 ```
 
 Re-run the `terraform-infra` pipeline afterwards so the environment history reflects the current state.

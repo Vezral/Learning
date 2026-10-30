@@ -1,0 +1,44 @@
+variable "prefix" {
+  description = "Short lowercase alphanumeric name used in resource names."
+  type        = string
+}
+
+variable "env" {
+  description = "Environment name, e.g. dev or prod."
+  type        = string
+}
+
+variable "location" {
+  description = "Azure region of this deployment."
+  type        = string
+}
+
+variable "location_short" {
+  description = "Short region code used in names with a length limit, e.g. eus2."
+  type        = string
+}
+
+variable "resource_group_name" {
+  description = "Resource group for this environment and region."
+  type        = string
+}
+
+variable "identity_id" {
+  description = "ID of the user-assigned identity the app runs as and pulls images with."
+  type        = string
+}
+
+variable "acr_login_server" {
+  description = "Login server of the shared ACR."
+  type        = string
+}
+
+variable "min_replicas" {
+  description = "Minimum replicas; 0 scales to zero when idle."
+  type        = number
+}
+
+variable "max_replicas" {
+  description = "Maximum replicas."
+  type        = number
+}

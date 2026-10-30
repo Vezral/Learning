@@ -11,8 +11,8 @@ sake.
 - **Azure DevOps is mostly set up by hand, once.** Pipelines (registered from the YAML in `pipelines/`), environments,
   approvals and checks, and the Terraform identity's own `sc-learning-terraform` connection are created in the portal
   by following `infra/README.md`.
-- **Exception: a restricted identity's service connection is created by Terraform** (`infra/devops.tf`, `azuredevops`
-  provider) together with the identity and its federated credential. The connection's issuer/subject feed the
+- **Exception: a restricted identity's service connection is created by Terraform** (`infra/devops.tf`,
+  `infra/modules/environment`; `azuredevops` provider) together with the identity and its federated credential. The connection's issuer/subject feed the
   credential directly, so one apply sets up the whole trust with no manual hand-off. The Terraform identity is only
   an *Endpoint Creator* in Azure DevOps. Pipeline permissions on those connections are still granted by hand
   (*Permit* on first run).
@@ -20,8 +20,8 @@ sake.
   can edit approvals, including prod's. Automating them would need its own gated pipeline, identity and state (the
   platform-team "devops stack" pattern). Not worth it for one repo; revisit only if this grows to many repos/teams.
 - **Pipeline logic and pipeline values live in YAML.** Values that come from Azure (state store names, ACR name,
-  service connection names and ID) go in committed **variable templates** in `pipelines/vars/` (`shared.yml` now,
-  `test.yml` / `prod.yml` per environment later). They are copied by hand from `terraform output` or the portal and
+  service connection names and ID) go in committed **variable templates** in `pipelines/vars/` (`shared.yml`, and
+  `dev.yml` / `prod.yml` per environment). They are copied by hand from `terraform output` or the portal and
   reviewed in PRs. Unlike variable groups, they are available at compile time (`${{ variables.x }}`), so they can
   set `azureSubscription` and `environment`. Variable groups are only for secrets (none today).
 - **Identities, groups and secrets are split by privilege:**
@@ -30,19 +30,19 @@ sake.
     at the bootstrap level. Terraform only *references* them (object IDs in tfvars). Bootstrap grants them state
     access and the Terraform identity's Role Based Access Control Administrator role.
   - **Restricted → Terraform.** Narrowly scoped identities that the Terraform identity is allowed to grant are
-    created by the `infra` stack, e.g. the build identity (`AcrPush` on the ACR), its federated credential and its
+    created by the `infra` and environment stacks, e.g. the build identity (`AcrPush` on the ACR), its federated credential and its
     `sc-learning-build` service connection. The Terraform identity can assign any role except a deny-list
     (`denied_roles` in `infra/bootstrap/terraform-identity.tf`: privileged administrator roles and storage roles that
     could reach the state store), so it can never create something more privileged than itself.
   - **One identity and service connection per job and environment, named after the job, not the resource**
-    (`sc-learning-build` pushes images; later `sc-learning-deploy-test` / `-prod` deploy Container Apps). Container
+    (`sc-learning-build` pushes images; `sc-learning-deploy-dev` / `-prod` deploy Container Apps). Container
     Apps pull images with their own managed identity (`AcrPull`), not a service connection.
 - Every manual step is documented in `infra/README.md`, in the order it has to be done.
-- **`infra` runs through Azure Pipelines** (`terraform-infra`) so every apply leaves a history (pipeline runs +
-  Environment deployments). Local `infra` runs are break-glass only.
+- **`infra` and the environment stacks run through Azure Pipelines** (`terraform-infra`) so every apply leaves a
+  history (pipeline runs + Environment deployments). Local runs are break-glass only.
 - **`bootstrap` holds only the state store and the Terraform identity's own permissions** (state access, Role Based
   Access Control Administrator with the deny-list). Every other resource group and role assignment is in the shared
-  platform stack (`infra`).
+  platform stack (`infra`) or an environment stack (`infra/environments/<env>`).
 - **`bootstrap` is always applied locally** by a member of the admin group, never by a pipeline: it holds the state
   store and the Terraform identity's access to it, so the identity must not apply it.
 - **No management locks.** The state store is protected by `prevent_destroy`, blob versioning and soft delete; a
@@ -55,25 +55,36 @@ sake.
 
 - `eastus2` — primary region for **all global/shared resources** (state store, identities, resource-group metadata,
   the single shared Basic ACR).
-- `southeastasia` — secondary region. No resources yet; workloads there will pull images cross-region from eastus2.
+- `southeastasia` — secondary region. The dev and prod Container Apps run here too and pull images cross-region from
+  eastus2.
 
-## Target environments (not built yet — next phase, with Azure Container Apps)
+## Environments
 
-- **Single subscription** (Azure free trial — multiple subscriptions aren't available). Everything — shared resources,
-  test and prod — lives in the current subscription; environments are isolated by **resource group**, not subscription.
+- **Ideally each layer has its own subscription** (`learning-shared`, `learning-dev`, `learning-prod`), each applied
+  by its own Terraform identity (`sc-learning-terraform` for shared, `sc-learning-terraform-dev` /
+  `sc-learning-terraform-prod` for the environments) with roles on its subscription only, so the prod identity
+  cannot touch dev and vice versa.
+- **But only one subscription is available** (Azure free trial). Everything (shared resources, dev and prod) lives in
+  it, and environments are isolated by **resource group**. So we **reuse `sc-learning-terraform` wherever it makes
+  more sense than splitting into `sc-learning-terraform-dev` / `-prod`**, which today means the environment stacks
+  too. Per-environment Terraform identities in one subscription would need a bootstrap change (state access and
+  Contributor are on the deny-list) and RG-scoped grants for little real isolation. Role assignment conditions (ABAC)
+  can't limit Contributor by resource-group name either.
+- What does separate dev and prod: their own state (`learning-<env>.tfstate`), their own `terraform-infra-<env>`
+  approval environment, and their own deploy identity (`sc-learning-deploy-<env>`, Container Apps Contributor on
+  that environment's resource groups only).
 - **Shared** resource groups: `rg-learning-tfstate` (state store, bootstrap) and `rg-learning` (the shared ACR,
   `infra`).
-- **test** and **prod**, each with Container Apps in **eastus2 and southeastasia**, in their own resource groups
-  (e.g. `rg-learning-test-eastus2`, `rg-learning-prod-southeastasia`), created by the shared platform stack (`infra`).
+- **dev** and **prod**, each with Container Apps in **eastus2 and southeastasia**, in their own resource groups
+  (`rg-learning-<env>-<region>`), created by the environment's own stack (`infra/environments/<env>`). Both scale to
+  zero when idle.
 - One shared ACR (`rg-learning`, eastus2) for all environments: build once, deploy the same immutable
-  `<YYYYMMDD>.<n>` tag to test, then to prod after approval. No geo-replication, no global front door.
-- Per-environment Terraform identity (click-ops, bootstrap level) whose roles are scoped to that environment's
-  resource groups only (how those roles are granted is still open: the shared identity's deny-list excludes
-  Contributor) — the prod identity cannot touch test and vice versa. Per-environment
-  `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments (created by hand) for gates and
-  deployment history, and per-environment variable templates (`pipelines/vars/<env>.yml`).
-- In a real organisation each environment would usually get its own subscription; the design keeps that move easy
-  (swap resource-group scopes for subscription scopes).
+  `<YYYYMMDD>.<n>` tag to dev, then to prod after approval. No geo-replication, no global front door.
+- `terraform-infra-<env>` and `app-<env>-<region>` Azure DevOps environments (created by hand) for gates and
+  deployment history. The prod deploy approval is on `app-prod-eastus2` only (one approval per release; southeastasia
+  follows it).
+- Moving to a subscription per environment: give each environment stack its own Terraform identity, service
+  connection and state container (bootstrap), and swap resource-group scopes for subscription scopes.
 
 ## Layout
 
@@ -83,12 +94,27 @@ sake.
   Terraform identity's Azure roles (`terraform-identity.tf`). Applied locally only.
 - `infra/` — shared platform stack: `rg-learning`, Basic ACR (eastus2), the build identity with its federated
   credential and role assignments, and its `sc-learning-build` service connection (`devops.tf`).
+- `infra/environments/dev/`, `infra/environments/prod/` — thin root stacks (own backend key, providers) that call
+  `infra/modules/environment` with `env = "<env>"`. They differ only in those two values.
+- `infra/modules/environment/` — one environment: resource group per region, app identity (`AcrPull` on the shared
+  ACR), deploy identity with its federated credential, role assignments and `sc-learning-deploy-<env>`, and
+  `app-region` for every region.
+- `infra/modules/app-region/` — one region: Log Analytics workspace, Container Apps environment (consumption) and
+  the API Container App (`ca-learning-api-<env>-<eus2|sea>`). The image is set once (`api:latest`) and then owned by
+  `api-deploy` (`ignore_changes`).
 - `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<YYYYMMDD>.<n>` + `latest`) to the
   shared ACR when image inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
   `pipelines/vars/`); include-list trigger. The tag is the run's default build number (`$(Build.BuildNumber)`, no
   `name:` override). Pipeline YAML files are named after their Azure DevOps pipeline.
-- `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (via `pipelines/templates/`).
-- `pipelines/vars/shared.yml` — variable template with the shared resources' names and IDs, used by both pipelines.
+- `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (`shared`), then dev, then prod, each
+  through `pipelines/templates/terraform.yml`. A stack is planned only after the previous one was applied or had no
+  changes.
+- `pipelines/api-deploy.yml` — triggered by `api-build-push` on `main`: deploys its tag to dev (both regions), then
+  to prod after approval (eastus2, then southeastasia), with `az containerapp update` and a smoke test against the
+  new revision (`pipelines/templates/app-deploy.yml`). A manual run with an older build rolls back.
+- `pipelines/vars/shared.yml` — variable template with the shared resources' names and IDs, used by every pipeline.
+  `pipelines/vars/dev.yml` / `prod.yml` hold per-environment values (prefixed with the env name, because all are
+  included at pipeline level).
 
 See `infra/README.md` for the runbook.
 
@@ -104,19 +130,24 @@ See `infra/README.md` for the runbook.
   - `api-build-push` builds and pushes `api:<YYYYMMDD>.<n>` + `latest` with OCI labels (revision, source, version,
     created).
   - `pipelines/vars/shared.yml` holds the real values.
-- **Next:** the test/prod phase above — per-environment resource groups (`infra`) and Terraform identities
-  (click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages per
-  environment (`pipelines/vars/<env>.yml`, `sc-learning-deploy-<env>`) with approvals for prod. Decide first how the
-  per-environment identities get their state containers and roles on their resource groups (see *Target
-  environments*).
+- **Written, not yet applied (2026-10-30):** dev/prod Container Apps (`infra/environments/`, `infra/modules/`),
+  `terraform-infra` stages `dev` and `prod`, and the `api-deploy` pipeline. `terraform validate` passes. Next: follow
+  `infra/README.md` (create `terraform-infra-dev` / `-prod` with approvals **before** merging, run
+  `terraform-infra`, then step 5), and update this status.
 - **Deferred ideas:** OCI *annotations* (`docker buildx --annotation`) so the commit shows in the ACR portal; a push
   step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).
 
 ## Gotchas
 
 - **Resource providers are registered explicitly** (`resource_provider_registrations = "none"` +
-  `resource_providers_to_register` in each stack's `providers.tf`). New resource types need their provider added,
-  e.g. `Microsoft.App` and `Microsoft.OperationalInsights` for Container Apps.
+  `resource_providers_to_register` in each stack's `providers.tf`). New resource types need their provider added
+  (the environment stacks register `Microsoft.App` and `Microsoft.OperationalInsights` for Container Apps).
+- **The environment stacks get the ACR name as `TF_VAR_acr_name`** from `acrName` in `pipelines/vars/shared.yml`
+  (`tfVars` parameter of the Terraform templates). Locally, pass `-var acr_name=…`.
+- **Container App names are at most 32 characters**, so they use short region codes (`eus2`, `sea`;
+  `local.location_short` in `infra/modules/environment`). A new region needs a code there.
+- **The apps' first revision pulls `api:latest`**, so the ACR needs that image before the dev/prod stacks are first
+  applied (on a rebuild: run `api-build-push` before approving the dev Apply).
 - **The Terraform identity's role deny-list** (`denied_roles` in `infra/bootstrap/terraform-identity.tf`) is what
   keeps `infra` from granting privileged or state-store roles. Any other role (e.g. `AcrPull`) needs no bootstrap
   change. Before granting a role that can read secrets or keys, check whether it reaches the state store; if it does,

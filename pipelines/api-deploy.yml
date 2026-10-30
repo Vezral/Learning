@@ -1,0 +1,51 @@
+# Deploys the image an api-build-push run built: dev (both regions in parallel), then prod after approval (eastus2,
+# then southeastasia). Every environment gets the same immutable <YYYYMMDD>.<n> tag. To roll back, run this pipeline
+# by hand and pick an older api-build-push run under Resources.
+# The pipeline and the app-<env>-<region> environments + prod approval are set up by hand (infra/README.md); the
+# sc-learning-deploy-<env> service connections are created by Terraform (infra/modules/environment).
+
+trigger: none
+
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: build
+      source: \app\api-build-push
+      trigger:
+        branches:
+          include:
+            - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - template: vars/shared.yml # acrName
+  - template: vars/dev.yml
+  - template: vars/prod.yml
+  - name: tag
+    value: $(resources.pipeline.build.runName) # the api-build-push run name, e.g. 20261029.1
+
+stages:
+  - template: templates/app-deploy.yml
+    parameters:
+      env: dev
+      serviceConnection: ${{ variables.devDeployServiceConnection }}
+      regions:
+        - location: eastus2
+          short: eus2
+        - location: southeastasia
+          short: sea
+
+  # The approval is on app-prod-eastus2 only: one approval per release, southeastasia follows once eastus2 is healthy.
+  - template: templates/app-deploy.yml
+    parameters:
+      env: prod
+      serviceConnection: ${{ variables.prodDeployServiceConnection }}
+      regions:
+        - location: eastus2
+          short: eus2
+        - location: southeastasia
+          short: sea
+          after: eastus2

@@ -1,0 +1,55 @@
+# Deploys `tag` of the api image to every region of one environment. Each region is a deployment on its own
+# app-<env>-<region> Azure DevOps environment, so the Environments page shows what runs where.
+# Resource names follow infra/modules/environment and app-region.
+
+parameters:
+  - name: env
+    type: string
+  - name: serviceConnection
+    type: string
+  - name: regions # list of { location, short, after (optional: location to deploy after) }
+    type: object
+
+stages:
+  - stage: Deploy_${{ parameters.env }}
+    displayName: Deploy ${{ parameters.env }}
+    jobs:
+      - ${{ each region in parameters.regions }}:
+          - deployment: Deploy_${{ region.location }}
+            displayName: ${{ region.location }}
+            ${{ if region.after }}:
+              dependsOn: Deploy_${{ region.after }}
+            environment: app-${{ parameters.env }}-${{ region.location }}
+            variables:
+              resourceGroup: rg-learning-${{ parameters.env }}-${{ region.location }}
+              containerApp: ca-learning-api-${{ parameters.env }}-${{ region.short }}
+            strategy:
+              runOnce:
+                deploy:
+                  steps:
+                    - download: none
+
+                    - task: AzureCLI@2
+                      displayName: Deploy $(tag)
+                      inputs:
+                        azureSubscription: ${{ parameters.serviceConnection }}
+                        scriptType: bash
+                        scriptLocation: inlineScript
+                        inlineScript: |
+                          set -euo pipefail
+                          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+                          image="$(acrName).azurecr.io/api:$(tag)"
+                          az containerapp update --name "$(containerApp)" --resource-group "$(resourceGroup)" \
+                            --image "$image" --output none
+                          # Smoke-test the new revision through its own host name: if it never became healthy,
+                          # traffic would stay on the old revision and the app's host name would still answer.
+                          revision=$(az containerapp show --name "$(containerApp)" --resource-group "$(resourceGroup)" \
+                            --query properties.latestRevisionName --output tsv)
+                          host=$(az containerapp revision show --name "$(containerApp)" --resource-group "$(resourceGroup)" \
+                            --revision "$revision" --query properties.fqdn --output tsv)
+                          # Retries cover the cold start (the apps scale to zero).
+                          curl --fail --silent --show-error --output /dev/null \
+                            --retry 12 --retry-delay 10 --retry-all-errors "https://$host/weatherforecast"
+                          app_host=$(az containerapp show --name "$(containerApp)" --resource-group "$(resourceGroup)" \
+                            --query properties.configuration.ingress.fqdn --output tsv)
+                          echo "Revision $revision ($image) is live at https://$app_host"

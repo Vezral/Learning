@@ -1,6 +1,6 @@
 # Shared (eastus2) resources used by every pipeline. Nothing here is secret: it is committed so changes are reviewed
 # and versioned with the YAML. Values come from Terraform outputs and the portal — see infra/README.md.
-# Per-environment values go in test.yml / prod.yml next to this file (test/prod phase).
+# Per-environment values are in dev.yml / prod.yml next to this file.
 
 variables:
   # State store: terraform -chdir=infra/bootstrap output. Each stack sets its container and key in its backend block.
@@ -16,4 +16,5 @@ variables:
   buildServiceConnection: sc-learning-build
 
   # Shared ACR: terraform -chdir=infra output -raw acr_name (after the first terraform-infra apply).
+  # Also passed to the dev/prod stacks as TF_VAR_acr_name.
   acrName: acrlearningh3o3kt

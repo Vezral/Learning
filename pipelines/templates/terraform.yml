@@ -1,16 +1,35 @@
 # Plan → (approval) → Apply for one Terraform stack. Every apply is recorded as a deployment on `environment`,
 # so the Environments page shows when each stack was last applied and by which run.
+# Stacks are chained with `after`: a stack is planned only once the previous one was applied (or had no changes).
 
 parameters:
+  - name: name # stage suffix: Plan_<name>, Apply_<name>
+    type: string
+  - name: after # name of the previous stack, if any
+    type: string
+    default: ''
   - name: workingDirectory
     type: string
   - name: environment
     type: string
   - name: serviceConnection
     type: string
+  - name: tfVars
+    type: object
+    default: {}
 
 stages:
-  - stage: Plan
+  - stage: Plan_${{ parameters.name }}
+    displayName: Plan ${{ parameters.name }}
+    ${{ if ne(parameters.after, '') }}:
+      dependsOn:
+        - Plan_${{ parameters.after }}
+        - Apply_${{ parameters.after }}
+      condition: >-
+        and(
+          eq(dependencies.Plan_${{ parameters.after }}.result, 'Succeeded'),
+          in(dependencies.Apply_${{ parameters.after }}.result, 'Succeeded', 'Skipped')
+        )
     jobs:
       - job: Plan
         steps:
@@ -22,6 +41,7 @@ stages:
               displayName: Terraform plan
               workingDirectory: ${{ parameters.workingDirectory }}
               serviceConnection: ${{ parameters.serviceConnection }}
+              tfVars: ${{ parameters.tfVars }}
               script: |
                 set +e
                 terraform plan -input=false -out=tfplan -detailed-exitcode
@@ -32,14 +52,15 @@ stages:
                 echo "##vso[task.setvariable variable=hasChanges;isOutput=true]$changes"
 
           - publish: ${{ parameters.workingDirectory }}/tfplan
-            artifact: tfplan
+            artifact: tfplan-${{ parameters.name }}
             displayName: Publish plan
             condition: and(succeeded(), eq(variables['plan.hasChanges'], 'true'))
 
   # Skipped when the plan has no changes, so the environment history only shows real applies.
-  - stage: Apply
-    dependsOn: Plan
-    condition: and(succeeded(), eq(dependencies.Plan.outputs['Plan.plan.hasChanges'], 'true'))
+  - stage: Apply_${{ parameters.name }}
+    displayName: Apply ${{ parameters.name }}
+    dependsOn: Plan_${{ parameters.name }}
+    condition: and(succeeded(), eq(dependencies.Plan_${{ parameters.name }}.outputs['Plan.plan.hasChanges'], 'true'))
     jobs:
       - deployment: Apply
         environment: ${{ parameters.environment }}
@@ -50,7 +71,7 @@ stages:
                 - checkout: self
 
                 - download: current
-                  artifact: tfplan
+                  artifact: tfplan-${{ parameters.name }}
 
                 - template: terraform-step.yml
                   parameters:
@@ -58,4 +79,5 @@ stages:
                     displayName: Terraform apply
                     workingDirectory: ${{ parameters.workingDirectory }}
                     serviceConnection: ${{ parameters.serviceConnection }}
-                    script: terraform apply -input=false "$(Pipeline.Workspace)/tfplan/tfplan"
+                    tfVars: ${{ parameters.tfVars }}
+                    script: terraform apply -input=false "$(Pipeline.Workspace)/tfplan-${{ parameters.name }}/tfplan"

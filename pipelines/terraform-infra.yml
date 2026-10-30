@@ -1,5 +1,7 @@
-# Plans and applies infra (shared ACR, build identity and its service connection).
-# The pipeline and the terraform-infra environment + approval are set up by hand (infra/README.md).
+# Plans and applies the Terraform stacks in order, each with its own approval:
+#   shared (infra: ACR, build identity and its service connection) → dev → prod (infra/environments/<env>).
+# One subscription, so every stack runs as sc-learning-terraform (CLAUDE.md).
+# The pipeline and the terraform-infra[-<env>] environments + approvals are set up by hand (infra/README.md).
 
 trigger:
   branches:
@@ -26,6 +28,27 @@ variables:
 stages:
   - template: templates/terraform.yml
     parameters:
+      name: shared
       workingDirectory: infra
       environment: terraform-infra
       serviceConnection: ${{ variables.terraformServiceConnection }}
+
+  - template: templates/terraform.yml
+    parameters:
+      name: dev
+      after: shared
+      workingDirectory: infra/environments/dev
+      environment: terraform-infra-dev
+      serviceConnection: ${{ variables.terraformServiceConnection }}
+      tfVars:
+        acr_name: $(acrName)
+
+  - template: templates/terraform.yml
+    parameters:
+      name: prod
+      after: dev
+      workingDirectory: infra/environments/prod
+      environment: terraform-infra-prod
+      serviceConnection: ${{ variables.terraformServiceConnection }}
+      tfVars:
+        acr_name: $(acrName)
