@@ -153,12 +153,17 @@ See `infra/README.md` for the runbook.
   - `api-build-push` builds and pushes `api:<YYYYMMDD>.<n>` + `latest` with OCI labels (revision, source, version,
     created).
   - `pipelines/vars/shared.yml` holds the real values.
-- **Written, not yet applied (2026-10-30):** dev/prod Container Apps (`infra/environments/`, `infra/modules/`),
-  `terraform-infra` stages `dev` and `prod`, and the `api-deploy` pipeline. `terraform validate` passes. Dev got its
-  own `cae-learning-dev-eus2`, then prod failed with `MaxNumberOfRegionalEnvironmentsInSubExceeded`, so the code now
-  uses one Container Apps environment per region shared by dev and prod (eastus2 only). Next: remove dev's
-  Container App, Container Apps environment and Log Analytics workspace (they hold eastus2's only slot), re-run
-  `terraform-infra`, then `infra/README.md` step 5, and update this status.
+- **Done and verified (2026-10-30): dev and prod on Azure Container Apps (eastus2).**
+  - `terraform-infra` runs shared → dev → prod, each with its own approval. Shared creates `rg-learning-eastus2`
+    with the shared `cae-learning-eus2` and `log-learning-eus2`. Dev and prod each create `rg-learning-<env>`
+    (identities), `rg-learning-<env>-eastus2` with `ca-learning-api-<env>-eus2`, and `sc-learning-deploy-<env>`.
+  - `api-deploy` deploys each `api-build-push` tag to dev, then to prod after approval; the endpoints answer.
+  - History: per-environment Container Apps environments hit the free-trial quota
+    (`MaxNumberOfRegionalEnvironmentsInSubExceeded`), hence the shared one. Dev's own environment was deleted by hand
+    and removed from state (`terraform state rm`).
+- **Next ideas:** southeastasia once the subscription allows more Container Apps environments (extend
+  `app_locations`, `locations` and the `api-deploy` regions); a global entry point (Front Door) and ACR
+  geo-replication (Premium) when a second region is live.
 - **Deferred ideas:** OCI *annotations* (`docker buildx --annotation`) so the commit shows in the ACR portal; a push
   step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).
 
