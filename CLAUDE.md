@@ -94,20 +94,21 @@ See `infra/README.md` for the runbook.
 
 ## Status
 
-- **Torn down (2026-10-30)** to rebuild with bootstrap reduced to the state store and the Terraform identity's
-  permissions; not yet rebuilt. The values below
-  (and in `pipelines/vars/shared.yml`) are from the previous build and will change.
-- **Previously done and verified (2026-10-30):** rebuilt from scratch by following `infra/README.md` steps 1–4.
-  - Bootstrap applied locally; state in `stlearningtfstatebkiu2t`.
-  - `terraform-infra` (Plan → approval → Apply) creates the shared Basic ACR `acrlearning7360s7`, the build identity,
-    its federated credential and `sc-learning-build` in one apply.
+- **Done and verified (2026-10-30):** rebuilt from scratch by following `infra/README.md` steps 1–4, with bootstrap
+  reduced to the state store and the Terraform identity's permissions.
+  - Bootstrap applied locally; state in `stlearningtfstate4v5k48` (`tfstate-bootstrap` container for bootstrap,
+    `tfstate` for `infra`). The Terraform identity has Role Based Access Control Administrator with the deny-list
+    condition and blob access to the `tfstate` container only.
+  - `terraform-infra` (Plan → approval → Apply) creates `rg-learning`, the shared Basic ACR `acrlearningh3o3kt`, the
+    build identity, its federated credential and role assignments, and `sc-learning-build` in one apply.
   - `api-build-push` builds and pushes `api:<YYYYMMDD>.<n>` + `latest` with OCI labels (revision, source, version,
     created).
   - `pipelines/vars/shared.yml` holds the real values.
-- **Next:** rebuild (`infra/README.md` steps 1–4), then the test/prod phase above — per-environment resource groups
-  (`infra`) and Terraform identities (click-ops), Azure Container Apps per environment and region, `terraform-infra`
-  and app pipeline stages per environment (`pipelines/vars/<env>.yml`, `sc-learning-deploy-<env>`) with approvals
-  for prod.
+- **Next:** the test/prod phase above — per-environment resource groups (`infra`) and Terraform identities
+  (click-ops), Azure Container Apps per environment and region, `terraform-infra` and app pipeline stages per
+  environment (`pipelines/vars/<env>.yml`, `sc-learning-deploy-<env>`) with approvals for prod. Decide first how the
+  per-environment identities get their state containers and roles on their resource groups (see *Target
+  environments*).
 - **Deferred ideas:** OCI *annotations* (`docker buildx --annotation`) so the commit shows in the ACR portal; a push
   step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).
 
