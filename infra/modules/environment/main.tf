@@ -1,6 +1,7 @@
 # One environment (dev or prod): a global resource group and one per region, the identities the app runs and deploys
-# as, the deploy identity's service connection, and the API in every region (app-region). The apps run in the regions'
-# shared Container Apps environments (infra/container-apps.tf).
+# as, the deploy identity's service connection, the API in every region (app-region) and the database with its
+# migration job (database.tf). The apps run in the regions' shared Container Apps environments
+# (infra/container-apps.tf).
 
 locals {
   # Short codes for names with a length limit (Container App names ≤ 32 characters); must match
@@ -68,8 +69,10 @@ module "app" {
   location_short            = local.location_short[each.key]
   identity_id               = azurerm_user_assigned_identity.app.id
   acr_login_server          = data.azurerm_container_registry.shared.login_server
-  min_replicas              = var.min_replicas
-  max_replicas              = var.max_replicas
+  # Every region uses the one database (database.tf) as the app identity.
+  database_connection_string = "${local.database_connection};User Id=${azurerm_user_assigned_identity.app.client_id}"
+  min_replicas               = var.min_replicas
+  max_replicas               = var.max_replicas
 
   # The first revision pulls api:latest; without AcrPull it never becomes ready.
   depends_on = [azurerm_role_assignment.app_acr_pull]

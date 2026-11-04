@@ -108,7 +108,20 @@ sake.
 
 ## Layout
 
-- `Api/` — ASP.NET Core (.NET 10) API; `Api/Dockerfile` builds with the repo root as context.
+- `Api/` — ASP.NET Core (.NET 10) API, organised by feature: `Features/<Feature>/` (endpoints, entities and their
+  `IEntityTypeConfiguration`, which `AppDbContext` picks up with `ApplyConfigurationsFromAssembly`; e.g.
+  `Features/Tasks/` for Task CRUD at `/tasks`), `Infrastructure/` (EF Core for data access only: `AppDbContext`, no
+  EF migrations; endpoints take `IAppDbContext`, registered with every other class/`I<Class>` pair by a Scrutor scan
+  in `Program.cs`) and `Common/` (shared helpers, e.g. `SqlServerGuid` for IDs in SQL Server's sort order).
+  `Api/Dockerfile` builds with the repo root as context.
+- `Migrations/` — DbUp console app and its image (`api-migrations`, `Migrations/Dockerfile`). `Schema/*.sql` run
+  once each in name order (journal `dbo.SchemaVersions`); `Permissions/*.sql` run every time and create the app
+  identity's database user (`WITH SID = <client ID>, TYPE = E`). Config: `ConnectionStrings:Database`,
+  `EnsureDatabase` (local only), `AppIdentity:Name` / `AppIdentity:ClientId` (Azure only).
+- `compose.yaml` — local development stack: SQL Server (data in the `sql-data` volume, `sa` password from the
+  gitignored `.env`), `migrations` (one-off, `EnsureDatabase`) and `api` on http://localhost:9000 (HTTP only, like
+  behind the Container Apps ingress). `compose.debug.yaml` adds a Debug build and the host's vsdbg; VS Code's
+  *Containers: .NET Launch* runs both files (`compose: up (debug)` task) and attaches to `learning-api-1`.
 - `infra/bootstrap/` — state store: storage account, `tfstate` container (pipeline-applied stacks; the Terraform
   identity's access is scoped to it) and `tfstate-bootstrap` container (its own state, admin group only); and the
   Terraform identity's Azure roles (`terraform-identity.tf`). Applied locally only.
@@ -121,20 +134,28 @@ sake.
 - `infra/modules/environment/` — one environment: global resource group `rg-learning-<env>` (identities) and one
   per region, app identity (`AcrPull` on the shared
   ACR), deploy identity with its federated credential, role assignments and `sc-learning-deploy-<env>`, and
-  `app-region` for every region.
+  `app-region` for every region. `database.tf`: in `database_location` (eastus2) the SQL server
+  (`sql-learning-<env>-eus2-<suffix>`, Entra admin = migrate identity), the free-offer database
+  (`sqldb-learning-<env>`, `azapi_resource`), the migrate identity (`id-learning-migrate-<env>`, `AcrPull`) and the
+  migration job (`caj-learning-migrate-<env>-eus2`, image owned by `api-deploy`).
 - `infra/modules/app-region/` — one region: the API Container App (`ca-learning-api-<env>-<eus2|sea>`) in the
   region's shared Container Apps environment. The image is set once (`api:latest`) and then owned by
-  `api-deploy` (`ignore_changes`).
-- `pipelines/api-build-push.yml` — builds and pushes the API image (`api:<YYYYMMDD>.<n>` + `latest`) to the
-  shared ACR when image inputs change on `main` (`Api/`, `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
+  `api-deploy` (`ignore_changes`). `ConnectionStrings__Database` (app identity, no secret) is set as an environment
+  variable.
+- `pipelines/api-build-push.yml` — builds and pushes the API and migrator images (`api` and `api-migrations`,
+  `:<YYYYMMDD>.<n>` + `latest`) to the shared ACR when image inputs change on `main` (`Api/`, `Migrations/`,
+  `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
   `pipelines/vars/`); include-list trigger. The tag is the run's default build number (`$(Build.BuildNumber)`, no
   `name:` override). Pipeline YAML files are named after their Azure DevOps pipeline.
 - `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (`shared`), then dev, then prod, each
   through `pipelines/templates/terraform.yml`. A stack is planned only after the previous one was applied or had no
   changes.
 - `pipelines/api-deploy.yml` — triggered by `api-build-push` on `main`: deploys its tag to dev, then to prod
-  after approval (one region per stage for now; a later region is deployed `after` eastus2), with `az containerapp update` and a smoke test against the
-  new revision (`pipelines/templates/app-deploy.yml`). A manual run with an older build rolls back.
+  after approval (one region per stage for now; a later region is deployed `after` eastus2). Per environment, a
+  `Migrate` job first sets `api-migrations:<tag>` on the migration job, starts it and waits; then every region runs
+  `az containerapp update` and a smoke test (`/tasks`) against the new revision
+  (`pipelines/templates/app-deploy.yml`). A manual run with an older build rolls the app back (migrations only go
+  forward).
 - `pipelines/vars/shared.yml` — variable template with the shared resources' names and IDs, used by every pipeline.
   `pipelines/vars/dev.yml` / `prod.yml` hold per-environment values (prefixed with the env name, because all are
   included at pipeline level).
@@ -161,35 +182,28 @@ See `infra/README.md` for the runbook.
   - History: per-environment Container Apps environments hit the free-trial quota
     (`MaxNumberOfRegionalEnvironmentsInSubExceeded`), hence the shared one. Dev's own environment was deleted by hand
     and removed from state (`terraform state rm`).
-- **Next step: a Task CRUD API on Azure SQL (not started).**
-  1. **Database (Terraform, environment stack).** Azure SQL Database per environment on the free offer (serverless,
-     `use_free_limit = true`, auto-pause when the free limit is used up), in `rg-learning-<env>-eastus2` (regional;
-     a second region would be a failover-group secondary). Entra-only auth (`azuread_authentication_only`), no SQL
-     logins or passwords; the app reaches it as `id-learning-app-<env>`. Register `Microsoft.Sql`.
-  2. **Two migration scripts** (plain T-SQL, applied in order, each once per database):
-     - `0001` creates the `Task` table: `Id` (`UNIQUEIDENTIFIER`, primary key, chronologically sorted GUID),
-       `Title` (`NVARCHAR(100) NOT NULL`), `Description` (`NVARCHAR(MAX) NULL`), `CreatedDate` and `UpdatedDate`
-       (`DATETIMEOFFSET NOT NULL`, `DateTimeOffset` in .NET; both set on insert, `UpdatedDate` again on every
-       update).
-     - `0002` inserts a single `Task` row, with a fixed `Id` literal (no column default).
-     - **`Id` is generated by the app**, in SQL Server's sort order: SQL Server compares `UNIQUEIDENTIFIER` by its
-       last 6 bytes first, so a plain `Guid.CreateVersion7()` is *not* chronological there (it fragments the
-       clustered index).
-     - The same scripts must also run **locally** against a SQL Server container whose data is in a Docker volume.
-       It has no Entra auth (SQL login locally, Entra token in Azure), so the migration tool needs a connection
-       string per target.
-  3. **API.** Replace `/weatherforecast` in `Api/Program.cs` with Task CRUD endpoints (`/tasks`: list, get, create,
-     update, delete). Also move the smoke test (`pipelines/templates/app-deploy.yml`), `Api/Api.http` and the
-     `curl` check in `infra/README.md` to `/tasks`. The connection string holds no secret (server, database, app
-     identity's client ID), so Terraform sets it as a Container App environment variable; locally it points at the
-     SQL Server container. A paused serverless database takes up to about a minute to resume: the smoke test's
-     retries (12 × 10 s) must cover it.
-  - Decided later: the migration tool (e.g. DbUp, EF Core bundle, `sqlcmd`) and where it runs in Azure (likely
-    `api-deploy`, before each environment's app update); which identity applies migrations and how it and the app
-    identity get database roles (data-plane `CREATE USER … FROM EXTERNAL PROVIDER`, not Azure RBAC, so Terraform's
-    role assignments don't cover it); and SQL network access (Container Apps and Microsoft-hosted agents
-    have no fixed IPs: "Allow Azure services" for now, a `Microsoft.Sql` service-endpoint rule once the Container
-    Apps environment is VNet-integrated).
+- **In progress: Task CRUD API on Azure SQL (code done 2026-11-04, not yet applied in Azure).**
+  - Verified locally: migrations against the SQL Server container (first run applies `0001`/`0002`, second is a
+    no-op), all `/tasks` endpoints incl. validation and 404s, `ORDER BY Id` = creation order, both images build and
+    the migrator image runs. The Compose stack (sql → migrations → api) works from an empty volume, keeps its data
+    across restarts, and *Containers: .NET Launch* attaches the debugger. `terraform validate` passes for dev and prod (azapi checks the database body against
+    the API schema).
+  - Decisions: **DbUp** as a **Container Apps job** per environment (`caj-learning-migrate-<env>-eus2`, image
+    `api-migrations:<tag>` built by `api-build-push`, started by `api-deploy` before the app update); the **migrate
+    identity is the SQL server's Entra admin** and creates the app's database user (no Graph permissions, no manual
+    SQL step); the API uses **EF Core without EF migrations**. Network: "Allow Azure services" until VNet
+    integration.
+  - Not verified until the first Azure run: the free-offer database in eastus2 (free-trial SQL capacity), Entra
+    admin = the identity's client ID, `CREATE USER … WITH SID … TYPE = E`, the job's execution polling, and the app
+    reaching the database.
+  - **To roll out** (existing environments): merge; approve the `terraform-infra` dev and prod Applies (database,
+    migrate identity and job, the app's connection string). `api-build-push` runs too, and its `api-deploy` run fails
+    at `Migrate` if the dev Apply hasn't finished: re-run it afterwards.
+- **To do: add an `.editorconfig`** at the repo root so editors and `dotnet format` share one style (indentation,
+  LF line endings, C# conventions matching the existing code).
+- **To do: add a `justfile`** at the repo root for routine local commands, like npm scripts (e.g. `up`:
+  `docker compose up -d --build`; `down`; `db-reset`: `down -v` + `up`; `logs`: `docker compose logs -f api`).
+  Document installing `just` and the recipes in `infra/README.md` (*Local development*).
 - **Next ideas:** VNet-integrate the shared Container Apps environments (`vnet-learning-<region>` in
   `rg-learning-<region>`, a delegated subnet with an NSG, workload-profiles environment with the Consumption
   profile; apps stay public). Free, but recreates the environment and its apps (quota: one per region). It doesn't
@@ -204,7 +218,16 @@ See `infra/README.md` for the runbook.
 
 - **Resource providers are registered explicitly** (`resource_provider_registrations = "none"` +
   `resource_providers_to_register` in each stack's `providers.tf`). New resource types need their provider added
-  (the environment stacks register `Microsoft.App` and `Microsoft.OperationalInsights` for Container Apps).
+  (the environment stacks register `Microsoft.App`, `Microsoft.ManagedIdentity` and `Microsoft.Sql`).
+- **The SQL free offer needs `azapi`** (`useFreeLimit` isn't in azurerm 4.81's `azurerm_mssql_database`). Switch to
+  azurerm once it supports it (moving needs a `removed`/`import`, not a recreate).
+- **Container Apps Contributor doesn't cover jobs** (`Microsoft.App/jobs/*`). The deploy identity has *Container Apps
+  Jobs Contributor* on the migration job only, and *Managed Identity Operator* on the migrate identity.
+- **An Entra admin or database user for a managed identity uses its client ID**, not its principal (object) ID.
+- **Never edit or rename a `Migrations/Schema` script that has run**: the journal records it by resource name; add a
+  new numbered script instead.
+- **The migration job starts from a public placeholder image**, so the dev/prod stacks don't need
+  `api-migrations` in the ACR; `api-deploy` sets the real image before each run.
 - **The environment stacks get the ACR name as `TF_VAR_acr_name`** from `acrName` in `pipelines/vars/shared.yml`
   (`tfVars` parameter of the Terraform templates). Locally, pass `-var acr_name=…`.
 - **Container App names are at most 32 characters**, so they use short region codes (`eus2`, `sea`;

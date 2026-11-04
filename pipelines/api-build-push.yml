@@ -1,5 +1,6 @@
-# Builds the Api image and pushes it to the shared ACR on every update to main. Build once: every environment and
-# region deploys the same immutable <YYYYMMDD>.<n> tag, which is also the run's name.
+# Builds the api image and its migrator (api-migrations) and pushes both to the shared ACR on every update to main.
+# Build once: every environment and region deploys the same immutable <YYYYMMDD>.<n> tag, which is also the run's
+# name, so a release's migrations and app always come from the same commit.
 # The pipeline is set up by hand (infra/README.md); the sc-learning-build service connection is created by Terraform
 # (infra/devops.tf).
 
@@ -11,6 +12,7 @@ trigger:
   paths:
     include:
       - Api
+      - Migrations
       - .dockerignore
       - Learning.slnx
       - pipelines/api-build-push.yml
@@ -23,14 +25,12 @@ pool:
 
 variables:
   - template: vars/shared.yml # acrName, buildServiceConnection
-  - name: imageRepository
-    value: api
   - name: tag
     value: $(Build.BuildNumber) # the run name, e.g. 20261029.1
 
 steps:
   - task: AzureCLI@2
-    displayName: Build and push image
+    displayName: Build and push images
     inputs:
       azureSubscription: ${{ variables.buildServiceConnection }}
       scriptType: bash
@@ -39,14 +39,19 @@ steps:
         set -euo pipefail
         az acr login --name "$(acrName)"
         server=$(az acr show --name "$(acrName)" --query loginServer --output tsv)
-        # Standard OCI labels: trace any image back to its commit and run with `docker inspect`.
-        docker build \
-          --file Api/Dockerfile \
-          --tag "$server/$(imageRepository):$(tag)" \
-          --tag "$server/$(imageRepository):latest" \
-          --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
-          --label "org.opencontainers.image.source=$(Build.Repository.Uri)" \
-          --label "org.opencontainers.image.version=$(tag)" \
-          --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-          .
-        docker push --all-tags "$server/$(imageRepository)"
+        created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        # <repository>:<Dockerfile>, both built with the repo root as context.
+        for image in api:Api/Dockerfile api-migrations:Migrations/Dockerfile; do
+          repository=${image%%:*}
+          # Standard OCI labels: trace any image back to its commit and run with `docker inspect`.
+          docker build \
+            --file "${image#*:}" \
+            --tag "$server/$repository:$(tag)" \
+            --tag "$server/$repository:latest" \
+            --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
+            --label "org.opencontainers.image.source=$(Build.Repository.Uri)" \
+            --label "org.opencontainers.image.version=$(tag)" \
+            --label "org.opencontainers.image.created=$created" \
+            .
+          docker push --all-tags "$server/$repository"
+        done

@@ -1,6 +1,38 @@
-@Api_HostAddress = https://localhost:9001
+@Api_HostAddress = http://localhost:9000
 
-GET {{Api_HostAddress}}/weatherforecast/
+GET {{Api_HostAddress}}/tasks/
 Accept: application/json
+
+###
+
+# @name createTask
+POST {{Api_HostAddress}}/tasks/
+Content-Type: application/json
+
+{
+  "title": "Write the docs",
+  "description": "Runbook for the Task API"
+}
+
+###
+
+@taskId = {{createTask.response.body.$.id}}
+
+GET {{Api_HostAddress}}/tasks/{{taskId}}
+Accept: application/json
+
+###
+
+PUT {{Api_HostAddress}}/tasks/{{taskId}}
+Content-Type: application/json
+
+{
+  "title": "Write the docs",
+  "description": "Runbook and API reference"
+}
+
+###
+
+DELETE {{Api_HostAddress}}/tasks/{{taskId}}
 
 ###

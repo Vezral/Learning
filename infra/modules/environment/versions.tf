@@ -6,5 +6,11 @@ terraform {
     azuredevops = {
       source = "microsoft/azuredevops"
     }
+    azapi = {
+      source = "azure/azapi"
+    }
+    random = {
+      source = "hashicorp/random"
+    }
   }
 }

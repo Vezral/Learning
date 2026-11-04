@@ -1,5 +1,8 @@
-# Deploys the image an api-build-push run built: dev, then prod after approval (eastus2 only for now). Every environment gets the same immutable <YYYYMMDD>.<n> tag. To roll back, run this pipeline
-# by hand and pick an older api-build-push run under Resources.
+# Deploys the images an api-build-push run built: dev, then prod after approval (eastus2 only for now). Each
+# environment first runs that build's migrations (api-migrations), then gets its api image; every environment gets the
+# same immutable <YYYYMMDD>.<n> tag. To roll back the app, run this pipeline by hand and pick an older api-build-push
+# run under Resources. Migrations only go forward: the older migrator finds nothing new to apply, so the schema stays
+# as it is and must still work with the older app.
 # The pipeline and the app-<env>-<region> environments + prod approval are set up by hand (infra/README.md); the
 # sc-learning-deploy-<env> service connections are created by Terraform (infra/modules/environment).
 
@@ -31,6 +34,10 @@ stages:
     parameters:
       env: dev
       serviceConnection: ${{ variables.devDeployServiceConnection }}
+      # Must match database_location in infra/modules/environment.
+      database:
+        location: eastus2
+        short: eus2
       # Must match locations in infra/modules/environment (eastus2 only while the free trial's Container Apps
       # environment quota allows one region). A second region: { location: southeastasia, short: sea }.
       regions:
@@ -43,6 +50,9 @@ stages:
     parameters:
       env: prod
       serviceConnection: ${{ variables.prodDeployServiceConnection }}
+      database:
+        location: eastus2
+        short: eus2
       regions:
         - location: eastus2
           short: eus2

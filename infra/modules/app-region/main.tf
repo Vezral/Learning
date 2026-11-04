@@ -38,6 +38,12 @@ resource "azurerm_container_app" "api" {
       image  = "${var.acr_login_server}/api:latest"
       cpu    = 0.25
       memory = "0.5Gi"
+
+      # Read by the API as ConnectionStrings:Database.
+      env {
+        name  = "ConnectionStrings__Database"
+        value = var.database_connection_string
+      }
     }
   }
 

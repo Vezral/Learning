@@ -48,3 +48,8 @@ variable "max_replicas" {
   description = "Maximum replicas."
   type        = number
 }
+
+variable "database_connection_string" {
+  description = "ADO.NET connection string of the environment's database, signed in as the app identity. No secret."
+  type        = string
+}

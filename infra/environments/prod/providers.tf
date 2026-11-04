@@ -4,8 +4,12 @@ provider "azurerm" {
   features {}
 
   resource_provider_registrations = "none"
-  resource_providers_to_register  = ["Microsoft.App", "Microsoft.ManagedIdentity"]
+  resource_providers_to_register  = ["Microsoft.App", "Microsoft.ManagedIdentity", "Microsoft.Sql"]
 }
+
+# Same sign-in as azurerm (ARM_* environment variables, or az CLI locally). Only for what azurerm can't do yet
+# (the SQL free offer, modules/environment/database.tf).
+provider "azapi" {}
 
 provider "azuredevops" {
   org_service_url = var.ado_org_url

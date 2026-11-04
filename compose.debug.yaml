@@ -1,0 +1,13 @@
+# Debug overrides for compose.yaml, used by VS Code's "Containers: .NET Launch" (.vscode/launch.json):
+#   docker compose -f compose.yaml -f compose.debug.yaml up -d --build
+# Builds the API in Debug (symbols, no optimisation) and mounts the host's .NET debugger (vsdbg) at the path
+# launch.json attaches with (/remote_debugger/vsdbg). The Container Tools extension installs it in ~/.vsdbg on first
+# use; to install it yourself, see infra/README.md ("Local development").
+
+services:
+  api:
+    build:
+      args:
+        BUILD_CONFIGURATION: Debug
+    volumes:
+      - ~/.vsdbg/linux-x64/latest:/remote_debugger:rw

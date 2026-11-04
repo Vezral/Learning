@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account and its containers, state access for the admin group, Azure roles for the Terraform identity | `tfstate-bootstrap` / `bootstrap.tfstate` | none — **run locally** |
 | `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build`, and per app region `rg-learning-<region>` with a Container Apps environment + Log Analytics workspace shared by dev and prod (`container-apps.tf`) | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
-| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): global `rg-learning-<env>` with the app identity (`AcrPull`) and the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`rg-learning-<env>-<region>`, `modules/app-region`) the API Container App | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
+| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): global `rg-learning-<env>` with the app identity (`AcrPull`) and the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`rg-learning-<env>-<region>`, `modules/app-region`) the API Container App. In the database region (eastus2) also the Azure SQL server + free-offer database and the migration job with its identity (`database.tf`) | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
 Bootstrap holds the state store and the Terraform identity's own permissions, which no stack it applies may grant
 to itself. Every other resource group and role assignment is in the shared platform stack (`.`).
@@ -194,8 +194,9 @@ az acr repository show-tags --name <acr-name> --repository api
 
 ## 5. `api-deploy` pipeline (Azure DevOps, by hand)
 
-Deploys every successful `api-build-push` run on `main` to dev, then to prod after approval. Needs the dev and prod
-stacks applied (step 3).
+Deploys every successful `api-build-push` run on `main` to dev, then to prod after approval. In each environment it
+first runs that build's migrations (`caj-learning-migrate-<env>-eus2`, see *Database*), then updates the app in every
+region. Needs the dev and prod stacks applied (step 3).
 
 1. **Environments** — create **`app-dev-eastus2`** and **`app-prod-eastus2`** (Resource *None*) **before** the
    first run. On **`app-prod-eastus2`**, add an **Approval** like in step 3 (*Instructions: Check the app in dev
@@ -210,12 +211,99 @@ Check the result:
 
 ```sh
 terraform -chdir=infra/environments/prod output fqdns   # or: az containerapp list -g rg-learning-prod-eastus2
-curl https://<fqdn>/weatherforecast
+curl https://<fqdn>/tasks
 az containerapp show -n ca-learning-api-prod-eus2 -g rg-learning-prod-eastus2 \
   --query "properties.template.containers[0].image" -o tsv   # <acr>.azurecr.io/api:<YYYYMMDD>.<n>
 ```
 
 To roll back, *Run pipeline* on `api-deploy` → *Resources* → `build` → pick an older `api-build-push` run.
+
+## Database
+
+Each environment has one Azure SQL Database on the **free offer** (`sqldb-learning-<env>` on
+`sql-learning-<env>-eus2-<suffix>`, in `rg-learning-<env>-eastus2`): serverless, it pauses when idle, and once the
+month's free limit is used up it pauses until the next month instead of billing. A paused database takes up to
+about a minute to resume on the next connection; the migrator, the app (EF Core retries) and the smoke test wait for
+it. azurerm can't set the free offer yet, so the database is an `azapi_resource`.
+
+- **Entra-only.** No SQL logins or passwords. The server's Entra admin is the migration job's identity
+  (`id-learning-migrate-<env>`).
+- **Migrations** are the T-SQL scripts in `Migrations/` (DbUp). `Schema/*.sql` run once each, in name order, and
+  are recorded in `dbo.SchemaVersions`: add a new numbered script, never edit or rename one that has run.
+  `Permissions/*.sql` run on every deployment and create the app identity's database user (`db_datareader` +
+  `db_datawriter`, no DDL).
+- **Where they run:** `api-build-push` builds `api-migrations:<tag>` next to `api:<tag>`. `api-deploy` sets that
+  image on the environment's Container Apps job and starts it before updating the app, as the deploy identity
+  (*Container Apps Jobs Contributor* on the job only). The job signs in to SQL as its managed identity. Its output is
+  in Log Analytics (`log-learning-eus2`):
+
+  ```kusto
+  ContainerAppConsoleLogs_CL | where ContainerJobName_s == 'caj-learning-migrate-dev-eus2' | order by TimeGenerated desc
+  ```
+
+- **Network:** the firewall allows Azure services (Container Apps have no fixed outbound IPs). A `Microsoft.Sql`
+  service-endpoint rule replaces it once the Container Apps environment is VNet-integrated.
+
+To query a database yourself (break-glass), make yourself the Entra admin and open the firewall to your IP, then
+re-run `terraform-infra` to set the admin back and delete the rule:
+
+```sh
+env=dev
+rg=rg-learning-$env-eastus2
+server=$(az sql server list -g "$rg" --query "[0].name" -o tsv)
+MSYS_NO_PATHCONV=1 az sql server ad-admin create -g "$rg" -s "$server"   --display-name "$(az ad signed-in-user show --query userPrincipalName -o tsv)"   --object-id "$(az ad signed-in-user show --query id -o tsv)"
+az sql server firewall-rule create -g "$rg" -s "$server" -n break-glass   --start-ip-address "$(curl -s https://api.ipify.org)" --end-ip-address "$(curl -s https://api.ipify.org)"
+sqlcmd -S "$server.database.windows.net" -d "sqldb-learning-$env" --authentication-method ActiveDirectoryAzCli  # go-sqlcmd
+az sql server firewall-rule delete -g "$rg" -s "$server" -n break-glass
+```
+
+## Local development
+
+Everything runs in Docker Compose (`compose.yaml`): SQL Server (data in the `sql-data` volume), then the migrations
+(they create the database and apply new scripts, then exit), then the API at **http://localhost:9000**. HTTP only, as
+in Azure, where the Container Apps ingress terminates TLS. Locally there is no Entra: the migrations and the API sign
+in as `sa`, with the password from `.env`.
+
+```sh
+# Once. The password needs 8+ characters from three of: upper, lower, digits, symbols; avoid $ and ; (it goes into a
+# connection string).
+printf 'MSSQL_SA_PASSWORD=%s\n' '<password>' > .env    # gitignored
+
+docker compose up -d --build     # sql → migrations → api; then Api/Api.http
+docker compose logs -f api
+docker compose down              # stop; the database stays in the volume
+docker compose down -v           # also delete the database
+```
+
+**Debugging:** in VS Code, run **Containers: .NET Launch**. It runs the `compose: up (debug)` task, which adds
+`compose.debug.yaml` (Debug build, and the .NET debugger mounted from the host's `~/.vsdbg`), and attaches to
+`learning-api-1`. Breakpoints work in `Api/`. Stopping the debugger leaves the stack running (`compose: down` task).
+It needs the Linux debugger in `~/.vsdbg/linux-x64/latest`, which the Container Tools extension installs the first
+time you debug any container. To install it yourself (once):
+
+```powershell
+Invoke-WebRequest https://aka.ms/getvsdbgps1 -OutFile "$env:TEMP\GetVsDbg.ps1"
+& "$env:TEMP\GetVsDbg.ps1" -Version latest -RuntimeID linux-x64 -InstallPath "$HOME\.vsdbg\linux-x64\latest"
+# macOS/Linux: curl -sSL https://aka.ms/getvsdbgsh | bash /dev/stdin -v latest -r linux-x64 -l ~/.vsdbg/linux-x64/latest
+```
+
+If VS Code tasks fail with `C:Users…docker.EXE: command not found`, your default terminal is Git Bash, which
+strips the backslashes from the Container Tools extension's commands. Set
+`"terminal.integrated.automationProfile.windows": { "path": "pwsh.exe" }` in your user settings.
+
+**Outside the containers** (`dotnet run`, the *.NET Core Launch (web)* configuration): SQL Server is published on
+`localhost:1433`. Set the connection strings in user secrets, and run the migrations once yourself:
+
+```sh
+cs='Server=localhost,1433;Database=Learning;User Id=sa;Password=<password>;TrustServerCertificate=True'
+dotnet user-secrets --project Migrations set ConnectionStrings:Database "$cs"
+dotnet user-secrets --project Migrations set EnsureDatabase true   # creates the database (Terraform does in Azure)
+dotnet user-secrets --project Api set ConnectionStrings:Database "$cs"
+
+docker compose up -d --wait sql
+dotnet run --project Migrations
+dotnet run --project Api               # http://localhost:5126; set Api_HostAddress in Api/Api.http
+```
 
 ## Changing bootstrap
 

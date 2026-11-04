@@ -1,0 +1,164 @@
+# The environment's database (Azure SQL Database, free offer, Entra-only) and the Container Apps job that migrates it.
+# It lives in one region (database_location) and every region's app connects to it. A second region would add a
+# failover-group secondary in that region's resource group.
+
+locals {
+  database_short = local.location_short[var.database_location]
+
+  # No secrets: the client ID picks the managed identity that signs in.
+  database_connection = join(";", [
+    "Server=tcp:${azurerm_mssql_server.this.fully_qualified_domain_name},1433",
+    "Database=${azapi_resource.database.name}",
+    "Encrypt=True",
+    "Authentication=Active Directory Managed Identity",
+  ])
+}
+
+# Server names are global DNS names, hence the random suffix (like the ACR's).
+resource "random_string" "sql_suffix" {
+  length  = 6
+  special = false
+  upper   = false
+}
+
+resource "azurerm_mssql_server" "this" {
+  name                = "sql-${var.prefix}-${var.env}-${local.database_short}-${random_string.sql_suffix.result}"
+  resource_group_name = azurerm_resource_group.this[var.database_location].name
+  location            = azurerm_resource_group.this[var.database_location].location
+  version             = "12.0"
+  minimum_tls_version = "1.2"
+
+  # The migration job's identity is the server's only admin: it applies the schema and creates the app's database
+  # user (Migrations/). No SQL logins. For break-glass, an admin-group member sets themselves as admin in the portal
+  # (infra/README.md); the next apply sets it back.
+  azuread_administrator {
+    login_username = azurerm_user_assigned_identity.migrate.name
+    # For a service principal or managed identity, Azure SQL expects the client (application) ID here.
+    object_id                   = azurerm_user_assigned_identity.migrate.client_id
+    azuread_authentication_only = true
+  }
+}
+
+# Container Apps have no fixed outbound IPs. Replace with a Microsoft.Sql service-endpoint rule once the Container
+# Apps environment is VNet-integrated (CLAUDE.md, Next ideas).
+resource "azurerm_mssql_firewall_rule" "azure_services" {
+  name             = "AllowAllWindowsAzureIps"
+  server_id        = azurerm_mssql_server.this.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
+# azurerm_mssql_database can't use the free offer (useFreeLimit) yet, hence azapi. Serverless; once the month's free
+# limit is used up it pauses until the next month instead of billing.
+resource "azapi_resource" "database" {
+  type      = "Microsoft.Sql/servers/databases@2023-08-01"
+  name      = "sqldb-${var.prefix}-${var.env}"
+  parent_id = azurerm_mssql_server.this.id
+  location  = azurerm_mssql_server.this.location
+
+  body = {
+    sku = {
+      name     = "GP_S_Gen5"
+      tier     = "GeneralPurpose"
+      family   = "Gen5"
+      capacity = 2
+    }
+    properties = {
+      useFreeLimit                     = true
+      freeLimitExhaustionBehavior      = "AutoPause"
+      maxSizeBytes                     = 34359738368 # 32 GB, the free offer's maximum
+      minCapacity                      = 0.5
+      autoPauseDelay                   = 60 # minutes idle before it pauses
+      requestedBackupStorageRedundancy = "Local"
+      zoneRedundant                    = false
+    }
+  }
+
+  response_export_values = ["name"]
+}
+
+# Identity the migration job runs as. It pulls the api-migrations image and is the SQL server's Entra admin.
+resource "azurerm_user_assigned_identity" "migrate" {
+  name                = "id-${var.prefix}-migrate-${var.env}"
+  resource_group_name = azurerm_resource_group.global.name
+  location            = azurerm_resource_group.global.location
+}
+
+resource "azurerm_role_assignment" "migrate_acr_pull" {
+  scope                = data.azurerm_container_registry.shared.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_user_assigned_identity.migrate.principal_id
+}
+
+# Runs Migrations/ against the database. api-deploy sets the image (api-migrations:<tag>) and starts it before each
+# release of the app; Terraform only sets a public placeholder, so the first apply doesn't need that image in the ACR.
+# Name ≤ 32 characters, hence the short region code. Must match pipelines/templates/app-deploy.yml.
+resource "azurerm_container_app_job" "migrate" {
+  name                         = "caj-${var.prefix}-migrate-${var.env}-${local.database_short}"
+  resource_group_name          = azurerm_resource_group.this[var.database_location].name
+  location                     = azurerm_resource_group.this[var.database_location].location
+  container_app_environment_id = data.azurerm_container_app_environment.shared[var.database_location].id
+  replica_timeout_in_seconds   = 600
+  # The migrator already waits for a paused database; a failed script must not be retried blindly.
+  replica_retry_limit = 0
+
+  manual_trigger_config {
+    parallelism              = 1
+    replica_completion_count = 1
+  }
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.migrate.id]
+  }
+
+  registry {
+    server   = data.azurerm_container_registry.shared.login_server
+    identity = azurerm_user_assigned_identity.migrate.id
+  }
+
+  template {
+    container {
+      name   = "migrations"
+      image  = "mcr.microsoft.com/k8se/quickstart-jobs:latest"
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name  = "ConnectionStrings__Database"
+        value = "${local.database_connection};User Id=${azurerm_user_assigned_identity.migrate.client_id}"
+      }
+
+      # The app's database user (Migrations/Permissions).
+      env {
+        name  = "AppIdentity__Name"
+        value = azurerm_user_assigned_identity.app.name
+      }
+
+      env {
+        name  = "AppIdentity__ClientId"
+        value = azurerm_user_assigned_identity.app.client_id
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].container[0].image]
+  }
+
+  depends_on = [azurerm_role_assignment.migrate_acr_pull]
+}
+
+# api-deploy updates the job's image and starts it as the deploy identity: on this job only.
+resource "azurerm_role_assignment" "deploy_migrate_job" {
+  scope                = azurerm_container_app_job.migrate.id
+  role_definition_name = "Container Apps Jobs Contributor"
+  principal_id         = azurerm_user_assigned_identity.deploy.principal_id
+}
+
+# Updating the job sends its identity block back, which needs assign rights on the identity.
+resource "azurerm_role_assignment" "deploy_migrate_identity" {
+  scope                = azurerm_user_assigned_identity.migrate.id
+  role_definition_name = "Managed Identity Operator"
+  principal_id         = azurerm_user_assigned_identity.deploy.principal_id
+}

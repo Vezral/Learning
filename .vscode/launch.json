@@ -27,12 +27,22 @@
             "request": "attach"
         },
         {
+            // Starts the Compose stack (SQL Server, migrations, API) and attaches to the API container. The image is
+            // built from /src, so its symbols point there.
             "name": "Containers: .NET Launch",
             "type": "docker",
-            "request": "launch",
-            "preLaunchTask": "docker-run: debug",
+            "request": "attach",
+            "platform": "netCore",
+            "preLaunchTask": "compose: up (debug)",
+            "containerName": "learning-api-1",
+            // Mounted by compose.debug.yaml. Without an explicit path, the extension looks for the debugger in the
+            // container before preLaunchTask has (re)created it, and offers to copy it in every time.
             "netCore": {
-                "appProject": "${workspaceFolder}/Api/Api.csproj"
+                "debuggerPath": "/remote_debugger/vsdbg"
+            },
+            "processName": "dotnet",
+            "sourceFileMap": {
+                "/src": "${workspaceFolder}"
             }
         }
     ]

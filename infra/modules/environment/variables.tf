@@ -27,6 +27,17 @@ variable "locations" {
   }
 }
 
+variable "database_location" {
+  description = "Region of the environment's database and its migration job. Must be one of locations."
+  type        = string
+  default     = "eastus2"
+
+  validation {
+    condition     = contains(var.locations, var.database_location)
+    error_message = "database_location must be one of locations (it uses that region's resource group)."
+  }
+}
+
 variable "acr_name" {
   description = "Name of the shared ACR in rg-<prefix> (acrName in pipelines/vars/shared.yml)."
   type        = string

@@ -1,5 +1,5 @@
 # Runs `terraform init` followed by `script` in a stack, signed in through the Terraform service connection.
-# The azurerm and azuredevops providers and the azurerm backend authenticate with OIDC (workload identity federation)
+# The azurerm, azapi and azuredevops providers and the azurerm backend authenticate with OIDC (workload identity federation)
 # — no secrets.
 # The backend* and terraformServiceConnectionId variables come from the pipeline's variable template (../vars/).
 # tfVars become TF_VAR_<key> environment variables, i.e. input variables of the stack.

@@ -10,6 +10,14 @@ terraform {
       source  = "microsoft/azuredevops"
       version = "~> 1.0"
     }
+    azapi = {
+      source  = "azure/azapi"
+      version = "~> 2.0"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.0"
+    }
   }
 
   # Remaining settings come from backend.hcl: terraform init -backend-config=../../backend.hcl

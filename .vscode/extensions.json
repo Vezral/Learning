@@ -1,6 +1,7 @@
 {
   "recommendations": [
     "ms-dotnettools.csdevkit",
+    "adrianwilczynski.user-secrets",
     "ms-azuretools.vscode-containers",
     "docker.docker",
     "humao.rest-client",

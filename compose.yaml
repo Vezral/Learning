@@ -1,0 +1,59 @@
+# Local development stack (infra/README.md, "Local development"): SQL Server, the migrations (run once per `up`) and
+# the API at http://localhost:9000. The database lives in the sql-data volume, so it survives `docker compose down`
+# (add -v to start from scratch).
+# The sa password comes from the gitignored .env next to this file: MSSQL_SA_PASSWORD=<password>.
+# Debugging from VS Code adds compose.debug.yaml ("Containers: .NET Launch").
+
+name: learning
+
+x-database: &database
+  # `sql` is the SQL Server service's name on the Compose network.
+  ConnectionStrings__Database: Server=sql,1433;Database=Learning;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    # Published for tools on the host (and `dotnet run` outside the containers).
+    ports:
+      - "1433:1433"
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$${MSSQL_SA_PASSWORD}" -Q "SELECT 1" -b -o /dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # Creates the database on first run and applies new Schema scripts, then exits.
+  migrations:
+    build:
+      context: .
+      dockerfile: Migrations/Dockerfile
+    environment:
+      <<: *database
+      EnsureDatabase: "true"
+    depends_on:
+      sql:
+        condition: service_healthy
+
+  # HTTP only, like in Azure, where Container Apps ingress terminates TLS in front of port 8080.
+  api:
+    build:
+      context: .
+      dockerfile: Api/Dockerfile
+    environment:
+      <<: *database
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080"
+    ports:
+      - "9000:8080"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+volumes:
+  sql-data:

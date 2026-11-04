@@ -38,77 +38,33 @@
             "problemMatcher": "$msCompile"
         },
         {
-            "type": "docker-build",
-            "label": "docker-build: debug",
-            "dependsOn": [
-                "build"
-            ],
-            "dockerBuild": {
-                "tag": "learning:dev",
-                "target": "base",
-                "dockerfile": "${workspaceFolder}/Api/Dockerfile",
-                "context": "${workspaceFolder}",
-                "pull": true
+            // Used by the "Containers: .NET Launch" debug configuration. Waits for the migrations, then starts the API.
+            "label": "compose: up (debug)",
+            "type": "shell",
+            "command": "docker compose -f compose.yaml -f compose.debug.yaml up -d --build",
+            "options": {
+                "cwd": "${workspaceFolder}"
             },
-            "netCore": {
-                "appProject": "${workspaceFolder}/Api/Api.csproj"
-            }
+            "problemMatcher": []
         },
         {
-            "type": "docker-build",
-            "label": "docker-build: release",
-            "dependsOn": [
-                "build"
-            ],
-            "dockerBuild": {
-                "tag": "learning:latest",
-                "dockerfile": "${workspaceFolder}/Api/Dockerfile",
-                "context": "${workspaceFolder}",
-                "platform": {
-                    "os": "linux",
-                    "architecture": "amd64"
-                },
-                "pull": true
+            "label": "compose: up",
+            "type": "shell",
+            "command": "docker compose up -d --build",
+            "options": {
+                "cwd": "${workspaceFolder}"
             },
-            "netCore": {
-                "appProject": "${workspaceFolder}/Api/Api.csproj"
-            }
+            "problemMatcher": []
         },
         {
-            "type": "docker-run",
-            "label": "docker-run: debug",
-            "dependsOn": [
-                "docker-build: debug"
-            ],
-            "dockerRun": {
-                "env": {
-                    "ASPNETCORE_HTTP_PORTS": "8080",
-                    "ASPNETCORE_HTTPS_PORTS": "8081"
-                },
-                "ports": [
-                    { "hostPort": 9000, "containerPort": 8080 },
-                    { "hostPort": 9001, "containerPort": 8081 }
-                ],
-                "volumes": [
-                    { "localPath": "${env:APPDATA}/Microsoft/UserSecrets", "containerPath": "/home/app/.microsoft/usersecrets", "permissions": "ro" },
-                    { "localPath": "${env:APPDATA}/ASP.NET/Https", "containerPath": "/home/app/.aspnet/https", "permissions": "ro" }
-                ]
+            // Stops the stack; the database stays in the sql-data volume.
+            "label": "compose: down",
+            "type": "shell",
+            "command": "docker compose down",
+            "options": {
+                "cwd": "${workspaceFolder}"
             },
-            "netCore": {
-                "appProject": "${workspaceFolder}/Api/Api.csproj",
-                "enableDebugging": true
-            }
-        },
-        {
-            "type": "docker-run",
-            "label": "docker-run: release",
-            "dependsOn": [
-                "docker-build: release"
-            ],
-            "dockerRun": {},
-            "netCore": {
-                "appProject": "${workspaceFolder}/Api/Api.csproj"
-            }
+            "problemMatcher": []
         }
     ]
 }
