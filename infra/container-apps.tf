@@ -6,6 +6,7 @@
 locals {
   # Short codes for names with a length limit; must match infra/modules/environment.
   location_short = {
+    centralus     = "cus"
     eastus2       = "eus2"
     southeastasia = "sea"
   }

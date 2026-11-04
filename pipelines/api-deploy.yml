@@ -34,8 +34,9 @@ stages:
     parameters:
       env: dev
       serviceConnection: ${{ variables.devDeployServiceConnection }}
-      # Must match database_location in infra/modules/environment.
-      database:
+      # The migration job's region: the first of locations in infra/modules/environment (the database itself is in
+      # centralus).
+      migration:
         location: eastus2
         short: eus2
       # Must match locations in infra/modules/environment (eastus2 only while the free trial's Container Apps
@@ -50,7 +51,7 @@ stages:
     parameters:
       env: prod
       serviceConnection: ${{ variables.prodDeployServiceConnection }}
-      database:
+      migration:
         location: eastus2
         short: eus2
       regions:

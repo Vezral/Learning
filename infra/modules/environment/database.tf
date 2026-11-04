@@ -1,9 +1,20 @@
 # The environment's database (Azure SQL Database, free offer, Entra-only) and the Container Apps job that migrates it.
-# It lives in one region (database_location) and every region's app connects to it. A second region would add a
-# failover-group secondary in that region's resource group.
+# The database lives in one region (database_location) and every region's app connects to it; a second region would
+# add a failover-group secondary. The job runs in the first app region's Container Apps environment.
 
 locals {
   database_short = local.location_short[var.database_location]
+
+  # The database's regional resource group: the app's in that region, or its own if no app runs there (centralus
+  # today: eastus2 can't host Azure SQL on this subscription).
+  database_resource_group = one(concat(
+    azurerm_resource_group.database,
+    [for location, rg in azurerm_resource_group.this : rg if location == var.database_location],
+  ))
+
+  # Container Apps jobs run in a Container Apps environment, so in an app region.
+  migration_location = var.locations[0]
+  migration_short    = local.location_short[local.migration_location]
 
   # No secrets: the client ID picks the managed identity that signs in.
   database_connection = join(";", [
@@ -12,6 +23,13 @@ locals {
     "Encrypt=True",
     "Authentication=Active Directory Managed Identity",
   ])
+}
+
+resource "azurerm_resource_group" "database" {
+  count = contains(var.locations, var.database_location) ? 0 : 1
+
+  name     = "rg-${var.prefix}-${var.env}-${var.database_location}"
+  location = var.database_location
 }
 
 # Server names are global DNS names, hence the random suffix (like the ACR's).
@@ -23,8 +41,8 @@ resource "random_string" "sql_suffix" {
 
 resource "azurerm_mssql_server" "this" {
   name                = "sql-${var.prefix}-${var.env}-${local.database_short}-${random_string.sql_suffix.result}"
-  resource_group_name = azurerm_resource_group.this[var.database_location].name
-  location            = azurerm_resource_group.this[var.database_location].location
+  resource_group_name = local.database_resource_group.name
+  location            = local.database_resource_group.location
   version             = "12.0"
   minimum_tls_version = "1.2"
 
@@ -39,8 +57,8 @@ resource "azurerm_mssql_server" "this" {
   }
 }
 
-# Container Apps have no fixed outbound IPs. Replace with a Microsoft.Sql service-endpoint rule once the Container
-# Apps environment is VNet-integrated (CLAUDE.md, Next ideas).
+# Container Apps have no fixed outbound IPs. Replace with a private endpoint once the Container Apps environment is
+# VNet-integrated; a Microsoft.Sql service endpoint only reaches servers in its own region (CLAUDE.md, Next ideas).
 resource "azurerm_mssql_firewall_rule" "azure_services" {
   name             = "AllowAllWindowsAzureIps"
   server_id        = azurerm_mssql_server.this.id
@@ -92,12 +110,12 @@ resource "azurerm_role_assignment" "migrate_acr_pull" {
 
 # Runs Migrations/ against the database. api-deploy sets the image (api-migrations:<tag>) and starts it before each
 # release of the app; Terraform only sets a public placeholder, so the first apply doesn't need that image in the ACR.
-# Name ≤ 32 characters, hence the short region code. Must match pipelines/templates/app-deploy.yml.
+# Name ≤ 32 characters, hence the short region code. Must match the `migration` region in pipelines/api-deploy.yml.
 resource "azurerm_container_app_job" "migrate" {
-  name                         = "caj-${var.prefix}-migrate-${var.env}-${local.database_short}"
-  resource_group_name          = azurerm_resource_group.this[var.database_location].name
-  location                     = azurerm_resource_group.this[var.database_location].location
-  container_app_environment_id = data.azurerm_container_app_environment.shared[var.database_location].id
+  name                         = "caj-${var.prefix}-migrate-${var.env}-${local.migration_short}"
+  resource_group_name          = azurerm_resource_group.this[local.migration_location].name
+  location                     = azurerm_resource_group.this[local.migration_location].location
+  container_app_environment_id = data.azurerm_container_app_environment.shared[local.migration_location].id
   replica_timeout_in_seconds   = 600
   # The migrator already waits for a paused database; a failed script must not be retried blindly.
   replica_retry_limit = 0

@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account and its containers, state access for the admin group, Azure roles for the Terraform identity | `tfstate-bootstrap` / `bootstrap.tfstate` | none — **run locally** |
 | `.` | Shared platform: resource group `rg-learning`, Basic ACR (`eastus2`), build identity + its federated credential + role assignments + `sc-learning-build`, and per app region `rg-learning-<region>` with a Container Apps environment + Log Analytics workspace shared by dev and prod (`container-apps.tf`) | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
-| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): global `rg-learning-<env>` with the app identity (`AcrPull`) and the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`rg-learning-<env>-<region>`, `modules/app-region`) the API Container App. In the database region (eastus2) also the Azure SQL server + free-offer database and the migration job with its identity (`database.tf`) | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
+| `environments/dev/`, `environments/prod/` | One environment each (`modules/environment`): global `rg-learning-<env>` with the app identity (`AcrPull`) and the deploy identity + its federated credential + role assignments + `sc-learning-deploy-<env>`, and per region (`rg-learning-<env>-<region>`, `modules/app-region`) the API Container App. Also the Azure SQL server + free-offer database in `rg-learning-<env>-centralus`, and the migration job (eastus2) with its identity (`database.tf`) | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
 Bootstrap holds the state store and the Terraform identity's own permissions, which no stack it applies may grant
 to itself. Every other resource group and role assignment is in the shared platform stack (`.`).
@@ -221,8 +221,20 @@ To roll back, *Run pipeline* on `api-deploy` → *Resources* → `build` → pic
 ## Database
 
 Each environment has one Azure SQL Database on the **free offer** (`sqldb-learning-<env>` on
-`sql-learning-<env>-eus2-<suffix>`, in `rg-learning-<env>-eastus2`): serverless, it pauses when idle, and once the
-month's free limit is used up it pauses until the next month instead of billing. A paused database takes up to
+`sql-learning-<env>-cus-<suffix>`, in `rg-learning-<env>-centralus`): serverless, it pauses when idle, and once the
+month's free limit is used up it pauses until the next month instead of billing.
+
+It is in **centralus**, not with the app in eastus2: the free-trial subscription can't create Azure SQL servers in
+eastus2 (`ProvisioningDisabled`, also eastus, westus2 and others). Every query crosses regions (about 25–30 ms per
+round trip). `database_location` (`modules/environment`) sets the region. Check where this subscription may create
+servers with:
+
+```sh
+MSYS_NO_PATHCONV=1 az rest --method get --query "{status:status, reason:reason}"   --url "https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/providers/Microsoft.Sql/locations/eastus2/capabilities?api-version=2023-08-01"
+```
+
+`Available` means it can; `Visible` with a reason means it can't without a support request (*Service and
+subscription limits*). Moving the database recreates it (empty). A paused database takes up to
 about a minute to resume on the next connection; the migrator, the app (EF Core retries) and the smoke test wait for
 it. azurerm can't set the free offer yet, so the database is an `azapi_resource`.
 
@@ -241,15 +253,17 @@ it. azurerm can't set the free offer yet, so the database is an `azapi_resource`
   ContainerAppConsoleLogs_CL | where ContainerJobName_s == 'caj-learning-migrate-dev-eus2' | order by TimeGenerated desc
   ```
 
-- **Network:** the firewall allows Azure services (Container Apps have no fixed outbound IPs). A `Microsoft.Sql`
-  service-endpoint rule replaces it once the Container Apps environment is VNet-integrated.
+- **Network:** the firewall allows Azure services (Container Apps have no fixed outbound IPs), from any region,
+  which is how the eastus2 app and job reach the centralus server. Once the Container Apps environment is
+  VNet-integrated, a private endpoint replaces it; a `Microsoft.Sql` service endpoint can't, because it only reaches
+  servers in its own region (CLAUDE.md, *Next ideas*).
 
 To query a database yourself (break-glass), make yourself the Entra admin and open the firewall to your IP, then
 re-run `terraform-infra` to set the admin back and delete the rule:
 
 ```sh
 env=dev
-rg=rg-learning-$env-eastus2
+rg=rg-learning-$env-centralus
 server=$(az sql server list -g "$rg" --query "[0].name" -o tsv)
 MSYS_NO_PATHCONV=1 az sql server ad-admin create -g "$rg" -s "$server"   --display-name "$(az ad signed-in-user show --query userPrincipalName -o tsv)"   --object-id "$(az ad signed-in-user show --query id -o tsv)"
 az sql server firewall-rule create -g "$rg" -s "$server" -n break-glass   --start-ip-address "$(curl -s https://api.ipify.org)" --end-ip-address "$(curl -s https://api.ipify.org)"

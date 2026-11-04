@@ -68,6 +68,10 @@ sake.
   the single shared Basic ACR).
 - `southeastasia` — secondary region, **not used yet**: the free trial allows few Container Apps environments in
   total (see *Environments*). When added, apps there pull images cross-region from eastus2.
+- `centralus` — **the databases** (`rg-learning-<env>-centralus`): the free-trial subscription can't create Azure SQL
+  servers in eastus2 (`ProvisioningDisabled`; also eastus, northcentralus, southcentralus, westcentralus, westus2), so
+  the eastus2 apps reach them cross-region. Move them to eastus2 (`database_location`) if a support request lifts the
+  restriction.
 
 ## Environments
 
@@ -134,10 +138,11 @@ sake.
 - `infra/modules/environment/` — one environment: global resource group `rg-learning-<env>` (identities) and one
   per region, app identity (`AcrPull` on the shared
   ACR), deploy identity with its federated credential, role assignments and `sc-learning-deploy-<env>`, and
-  `app-region` for every region. `database.tf`: in `database_location` (eastus2) the SQL server
-  (`sql-learning-<env>-eus2-<suffix>`, Entra admin = migrate identity), the free-offer database
-  (`sqldb-learning-<env>`, `azapi_resource`), the migrate identity (`id-learning-migrate-<env>`, `AcrPull`) and the
-  migration job (`caj-learning-migrate-<env>-eus2`, image owned by `api-deploy`).
+  `app-region` for every region. `database.tf`: in `database_location` (centralus, its own
+  `rg-learning-<env>-centralus` when no app runs there) the SQL server (`sql-learning-<env>-cus-<suffix>`, Entra admin
+  = migrate identity) and the free-offer database (`sqldb-learning-<env>`, `azapi_resource`); the migrate identity
+  (`id-learning-migrate-<env>`, `AcrPull`) and, in the first app region, the migration job
+  (`caj-learning-migrate-<env>-eus2`, image owned by `api-deploy`).
 - `infra/modules/app-region/` — one region: the API Container App (`ca-learning-api-<env>-<eus2|sea>`) in the
   region's shared Container Apps environment. The image is set once (`api:latest`) and then owned by
   `api-deploy` (`ignore_changes`). `ConnectionStrings__Database` (app identity, no secret) is set as an environment
@@ -186,14 +191,17 @@ See `infra/README.md` for the runbook.
   - Verified locally: migrations against the SQL Server container (first run applies `0001`/`0002`, second is a
     no-op), all `/tasks` endpoints incl. validation and 404s, `ORDER BY Id` = creation order, both images build and
     the migrator image runs. The Compose stack (sql → migrations → api) works from an empty volume, keeps its data
-    across restarts, and *Containers: .NET Launch* attaches the debugger. `terraform validate` passes for dev and prod (azapi checks the database body against
-    the API schema).
+    across restarts, and *Containers: .NET Launch* attaches the debugger. `terraform validate` passes for dev and
+    prod (azapi checks the database body against the API schema).
   - Decisions: **DbUp** as a **Container Apps job** per environment (`caj-learning-migrate-<env>-eus2`, image
     `api-migrations:<tag>` built by `api-build-push`, started by `api-deploy` before the app update); the **migrate
     identity is the SQL server's Entra admin** and creates the app's database user (no Graph permissions, no manual
     SQL step); the API uses **EF Core without EF migrations**. Network: "Allow Azure services" until VNet
     integration.
-  - Not verified until the first Azure run: the free-offer database in eastus2 (free-trial SQL capacity), Entra
+  - First dev Apply (2026-11-04) failed creating the SQL server in eastus2: `ProvisioningDisabled` for this
+    subscription. The database moved to centralus (nearest region where the Microsoft.Sql capabilities API says
+    `Available`); the app and migration job stay in eastus2.
+  - Not verified until the first Azure run: the free-offer database in centralus, Entra
     admin = the identity's client ID, `CREATE USER … WITH SID … TYPE = E`, the job's execution polling, and the app
     reaching the database.
   - **To roll out** (existing environments): merge; approve the `terraform-infra` dev and prod Applies (database,
@@ -206,7 +214,13 @@ See `infra/README.md` for the runbook.
   Document installing `just` and the recipes in `infra/README.md` (*Local development*).
 - **Next ideas:** VNet-integrate the shared Container Apps environments (`vnet-learning-<region>` in
   `rg-learning-<region>`, a delegated subnet with an NSG, workload-profiles environment with the Consumption
-  profile; apps stay public). Free, but recreates the environment and its apps (quota: one per region). It doesn't
+  profile; apps stay public). Free, but recreates the environment and its apps (quota: one per region). Then close
+  the SQL firewall ("Allow Azure services" admits any Azure IP, any tenant): **not with a `Microsoft.Sql` service
+  endpoint**, which only reaches servers in the subnet's own region (the databases are in centralus, the apps in
+  eastus2), but with a **private endpoint** per SQL server (one per environment) in a subnet of `vnet-learning-eastus2`, a
+  `privatelink.database.windows.net` private DNS zone linked to the VNet, and public network access disabled on the
+  server (about $7–8/month per endpoint plus data; it may live in `rg-learning-<env>-eastus2` while the server stays in
+  centralus). Break-glass access from a laptop then needs a temporary public rule or a VPN. It doesn't
   change ACR or state storage, which stay on public endpoints with Entra auth (private endpoints need ACR Premium and
   agents inside the VNet). southeastasia once the subscription allows more Container Apps environments (extend
   `app_locations`, `locations` and the `api-deploy` regions); a global entry point (Front Door) and ACR

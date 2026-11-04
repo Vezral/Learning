@@ -8,7 +8,7 @@ parameters:
     type: string
   - name: serviceConnection
     type: string
-  - name: database # { location, short }: region of the environment's database and its migration job
+  - name: migration # { location, short }: region of the environment's migration job (its first app region)
     type: object
   - name: regions # list of { location, short, after (optional: location to deploy after) }
     type: object
@@ -18,13 +18,13 @@ stages:
     displayName: Deploy ${{ parameters.env }}
     jobs:
       # Before any region gets the new app, so its schema is always there first. Same Azure DevOps environment as the
-      # database's region: checks are evaluated once per stage, so prod's approval also covers the migration.
+      # job's region: checks are evaluated once per stage, so prod's approval also covers the migration.
       - deployment: Migrate
         displayName: Migrate database
-        environment: app-${{ parameters.env }}-${{ parameters.database.location }}
+        environment: app-${{ parameters.env }}-${{ parameters.migration.location }}
         variables:
-          resourceGroup: rg-learning-${{ parameters.env }}-${{ parameters.database.location }}
-          migrationJob: caj-learning-migrate-${{ parameters.env }}-${{ parameters.database.short }}
+          resourceGroup: rg-learning-${{ parameters.env }}-${{ parameters.migration.location }}
+          migrationJob: caj-learning-migrate-${{ parameters.env }}-${{ parameters.migration.short }}
         strategy:
           runOnce:
             deploy:
@@ -59,7 +59,7 @@ stages:
                         sleep 10
                       done
                       echo "##vso[task.logissue type=error]Migration $execution: $status. Its output is in the" \
-                        "log-learning-${{ parameters.database.short }} workspace: ContainerAppConsoleLogs_CL" \
+                        "log-learning-${{ parameters.migration.short }} workspace: ContainerAppConsoleLogs_CL" \
                         "| where ContainerJobName_s == '$(migrationJob)'"
                       exit 1
 

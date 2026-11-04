@@ -7,6 +7,7 @@ locals {
   # Short codes for names with a length limit (Container App names ≤ 32 characters); must match
   # infra/container-apps.tf.
   location_short = {
+    centralus     = "cus"
     eastus2       = "eus2"
     southeastasia = "sea"
   }

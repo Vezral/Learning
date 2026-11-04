@@ -28,13 +28,16 @@ variable "locations" {
 }
 
 variable "database_location" {
-  description = "Region of the environment's database and its migration job. Must be one of locations."
+  description = "Region of the environment's database. Need not be in locations; each region's app connects to it."
   type        = string
-  default     = "eastus2"
+  # Not eastus2: Azure SQL provisioning is restricted there (and in eastus, westus2, …) for the free-trial
+  # subscription ("ProvisioningDisabled"). centralus is the nearest allowed region; check others with the Microsoft.Sql
+  # capabilities API (infra/README.md, "Database").
+  default = "centralus"
 
   validation {
-    condition     = contains(var.locations, var.database_location)
-    error_message = "database_location must be one of locations (it uses that region's resource group)."
+    condition     = contains(["centralus", "eastus2", "southeastasia"], var.database_location)
+    error_message = "Add a short code for the new region to local.location_short in main.tf, then to this list."
   }
 }
 
