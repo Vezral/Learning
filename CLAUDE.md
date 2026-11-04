@@ -187,26 +187,22 @@ See `infra/README.md` for the runbook.
   - History: per-environment Container Apps environments hit the free-trial quota
     (`MaxNumberOfRegionalEnvironmentsInSubExceeded`), hence the shared one. Dev's own environment was deleted by hand
     and removed from state (`terraform state rm`).
-- **In progress: Task CRUD API on Azure SQL (code done 2026-11-04, not yet applied in Azure).**
-  - Verified locally: migrations against the SQL Server container (first run applies `0001`/`0002`, second is a
-    no-op), all `/tasks` endpoints incl. validation and 404s, `ORDER BY Id` = creation order, both images build and
-    the migrator image runs. The Compose stack (sql → migrations → api) works from an empty volume, keeps its data
-    across restarts, and *Containers: .NET Launch* attaches the debugger. `terraform validate` passes for dev and
-    prod (azapi checks the database body against the API schema).
+- **Done and verified (2026-11-04): Task CRUD API on Azure SQL, dev and prod.**
+  - `terraform-infra` creates per environment the free-offer database in `rg-learning-<env>-centralus`, the migrate
+    identity and the migration job; `api-deploy` runs the migrations (job execution polled to `Succeeded`), then
+    deploys the app, and the `/tasks` smoke test passes. `POST` and `GET /tasks` work against dev.
+  - So these hold in Azure: the free offer via azapi, Entra admin = the migrate identity's client ID, the app's
+    database user from `CREATE USER … WITH SID … TYPE = E`, managed-identity sign-in from eastus2 to centralus.
   - Decisions: **DbUp** as a **Container Apps job** per environment (`caj-learning-migrate-<env>-eus2`, image
     `api-migrations:<tag>` built by `api-build-push`, started by `api-deploy` before the app update); the **migrate
     identity is the SQL server's Entra admin** and creates the app's database user (no Graph permissions, no manual
     SQL step); the API uses **EF Core without EF migrations**. Network: "Allow Azure services" until VNet
     integration.
-  - First dev Apply (2026-11-04) failed creating the SQL server in eastus2: `ProvisioningDisabled` for this
-    subscription. The database moved to centralus (nearest region where the Microsoft.Sql capabilities API says
-    `Available`); the app and migration job stay in eastus2.
-  - Not verified until the first Azure run: the free-offer database in centralus, Entra
-    admin = the identity's client ID, `CREATE USER … WITH SID … TYPE = E`, the job's execution polling, and the app
-    reaching the database.
-  - **To roll out** (existing environments): merge; approve the `terraform-infra` dev and prod Applies (database,
-    migrate identity and job, the app's connection string). `api-build-push` runs too, and its `api-deploy` run fails
-    at `Migrate` if the dev Apply hasn't finished: re-run it afterwards.
+  - History: the first dev Apply failed creating the SQL server in eastus2 (`ProvisioningDisabled` for this
+    subscription), so the databases are in centralus (nearest region where the Microsoft.Sql capabilities API says
+    `Available`); the apps and migration jobs stay in eastus2.
+  - Local development runs in Docker Compose (sql → migrations → api, data in the `sql-data` volume); *Containers:
+    .NET Launch* debugs the API container.
 - **To do: add an `.editorconfig`** at the repo root so editors and `dotnet format` share one style (indentation,
   LF line endings, C# conventions matching the existing code).
 - **To do: add a `justfile`** at the repo root for routine local commands, like npm scripts (e.g. `up`:
