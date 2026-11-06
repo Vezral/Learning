@@ -14,8 +14,9 @@ are not in Terraform because whatever applies them could edit prod's approvals.
 - `terraform-infra.yml` — Plan → approval → Apply for `infra` (`shared`), then dev, then prod
   (`templates/terraform.yml`, approval environments `terraform-infra`, `terraform-infra-<env>`). A stack is planned
   only after the previous one was applied or had no changes.
-- `api-build-push.yml` — builds and pushes `api` and `api-migrations` (`:<YYYYMMDD>.<n>` + `latest`) to the shared
-  ACR when image inputs change on `main` (include-list path trigger: add any new input). The tag is the run's default
+- `api-build-push.yml` — runs every test (`dotnet test`, results on the run's *Tests* tab), then builds and pushes
+  `api` and `api-migrations` (`:<YYYYMMDD>.<n>` + `latest`) to the shared ACR when image inputs or tests change on
+  `main` (include-list path trigger: add any new input). The tag is the run's default
   build number (`$(Build.BuildNumber)`, no `name:` override).
 - `api-deploy.yml` — triggered by `api-build-push`: per environment, a `Migrate` job sets `api-migrations:<tag>` on the
   migration job, starts it and polls it to `Succeeded`; then each region runs `az containerapp update` and a `/tasks`

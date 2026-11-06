@@ -47,7 +47,7 @@ resource "azurerm_mssql_server" "this" {
   minimum_tls_version = "1.2"
 
   # The migration job's identity is the server's only admin: it applies the schema and creates the app's database
-  # user (Migrations/). No SQL logins. For break-glass, an admin-group member sets themselves as admin in the portal
+  # user (src/Migrations/). No SQL logins. For break-glass, an admin-group member sets themselves as admin in the portal
   # (infra/README.md); the next apply sets it back.
   azuread_administrator {
     login_username = azurerm_user_assigned_identity.migrate.name
@@ -58,7 +58,7 @@ resource "azurerm_mssql_server" "this" {
 }
 
 # Container Apps have no fixed outbound IPs. Replace with a private endpoint once the Container Apps environment is
-# VNet-integrated; a Microsoft.Sql service endpoint only reaches servers in its own region (CLAUDE.md, Next ideas).
+# VNet-integrated; a Microsoft.Sql service endpoint only reaches servers in its own region (docs/tasks/backlog.md).
 resource "azurerm_mssql_firewall_rule" "azure_services" {
   name             = "AllowAllWindowsAzureIps"
   server_id        = azurerm_mssql_server.this.id
@@ -108,7 +108,7 @@ resource "azurerm_role_assignment" "migrate_acr_pull" {
   principal_id         = azurerm_user_assigned_identity.migrate.principal_id
 }
 
-# Runs Migrations/ against the database. api-deploy sets the image (api-migrations:<tag>) and starts it before each
+# Runs src/Migrations/ against the database. api-deploy sets the image (api-migrations:<tag>) and starts it before each
 # release of the app; Terraform only sets a public placeholder, so the first apply doesn't need that image in the ACR.
 # Name ≤ 32 characters, hence the short region code. Must match the `migration` region in pipelines/api-deploy.yml.
 resource "azurerm_container_app_job" "migrate" {

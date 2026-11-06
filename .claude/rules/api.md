@@ -1,9 +1,9 @@
 ---
 paths:
-  - "Api/**"
+  - "src/Api/**"
 ---
 
-# API (`Api/`)
+# API (`src/Api/`)
 
 ASP.NET Core (.NET 10) minimal API. `Dockerfile` builds with the repo root as context.
 

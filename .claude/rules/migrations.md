@@ -1,9 +1,9 @@
 ---
 paths:
-  - "Migrations/**"
+  - "src/Migrations/**"
 ---
 
-# Migrations (`Migrations/`)
+# Migrations (`src/Migrations/`)
 
 DbUp console app, image `api-migrations` (`Dockerfile`, repo root as context). In Azure it runs as the Container Apps
 job `caj-learning-migrate-<env>-eus2`, signed in as the migrate identity (the SQL server's Entra admin), started by

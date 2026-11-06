@@ -43,7 +43,10 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 
 ## Layout
 
-- `Api/` — ASP.NET Core (.NET 10) API, by feature. `Migrations/` — DbUp schema migrations (own image).
+- `src/Api/` — ASP.NET Core (.NET 10) API, by feature. `src/Migrations/` — DbUp schema migrations (own image).
+- `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` (real SQL Server via Testcontainers); one project
+  per kind and `src/` project. `global.json` pins the SDK (10.0.403, `latestFeature`; the pipeline installs it) and
+  selects Microsoft.Testing.Platform for `dotnet test`.
 - `infra/bootstrap/` — state store + the Terraform identity's roles. `infra/` — shared platform (ACR, build
   identity, Container Apps environments). `infra/environments/<env>/` → `infra/modules/environment` →
   `modules/app-region`.
@@ -52,7 +55,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
   `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` + *Containers: .NET Launch* debug the
   API container.
 - `Directory.Build.props` — shared .NET properties (target framework, nullable, implicit usings, code style enforced
-  on build, warnings as errors). The Dockerfiles copy it before `dotnet restore`.
+  on build, warnings as errors). `Directory.Packages.props` — every package version (Central Package Management).
+  The Dockerfiles copy both before `dotnet restore`.
 - `.editorconfig` — code style for editors, `dotnet format` and the build. `.vscode/settings.json` mirrors its final
   newline / trailing whitespace / EOL settings for VS Code's formatters.
 

@@ -1,6 +1,6 @@
 <!-- Shared by every project under this folder; MSBuild imports it before the project's own properties, so a csproj
-     can still override any of them. Copied into the Docker build before `dotnet restore` (Api/Dockerfile,
-     Migrations/Dockerfile), because it sets the target framework. -->
+     can still override any of them. Copied into the Docker build before `dotnet restore` (src/Api/Dockerfile,
+     src/Migrations/Dockerfile), because it sets the target framework. -->
 <Project>
 
   <PropertyGroup>

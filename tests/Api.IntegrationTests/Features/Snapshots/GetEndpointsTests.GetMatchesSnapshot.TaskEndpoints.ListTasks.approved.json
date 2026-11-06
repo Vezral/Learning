@@ -1,0 +1,16 @@
+[
+    {
+        "id": "5f1c2d3e-4b5a-7c6d-8e9f-019b7cc71000",
+        "title": "Seeded task",
+        "description": "With a description",
+        "createdDate": "2026-01-01T00:00:00+00:00",
+        "updatedDate": "2026-01-01T00:00:00+00:00"
+    },
+    {
+        "id": "6a2b3c4d-5e6f-7a8b-9c0d-019b821b6c00",
+        "title": "Updated task",
+        "description": null,
+        "createdDate": "2026-01-02T00:00:00+00:00",
+        "updatedDate": "2026-01-03T12:30:00+00:00"
+    }
+]

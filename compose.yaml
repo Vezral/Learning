@@ -32,7 +32,7 @@ services:
   migrations:
     build:
       context: .
-      dockerfile: Migrations/Dockerfile
+      dockerfile: src/Migrations/Dockerfile
     environment:
       <<: *database
       EnsureDatabase: "true"
@@ -44,7 +44,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Api/Dockerfile
+      dockerfile: src/Api/Dockerfile
     environment:
       <<: *database
       ASPNETCORE_ENVIRONMENT: Development

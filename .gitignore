@@ -85,6 +85,9 @@ coverage*/
 secrets.json
 appsettings.Local.json
 
+# Shouldly snapshots awaiting approval (copy over the .approved file to approve)
+*.received.*
+
 # Node / frontend (if present in repo)
 node_modules/
 npm-debug.log*

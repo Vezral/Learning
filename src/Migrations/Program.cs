@@ -3,6 +3,7 @@ using DbUp.Engine;
 using DbUp.Helpers;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Migrations;
 
 // Applies Schema/*.sql once each (journaled in dbo.SchemaVersions), then Permissions/*.sql on every run (Azure only).
 
@@ -25,14 +26,7 @@ if (config.GetValue<bool>("EnsureDatabase"))
 
 await WaitForDatabaseAsync(connectionString);
 
-var schema = DeployChanges.To
-    .SqlDatabase(connectionString)
-    .WithScriptsEmbeddedInAssembly(typeof(Program).Assembly, name => name.Contains(".Schema."))
-    .WithTransactionPerScript()
-    .LogToConsole()
-    .Build();
-
-if (!Succeeded(schema.PerformUpgrade()))
+if (!Succeeded(SchemaMigrator.Upgrade(connectionString)))
 {
     return 1;
 }

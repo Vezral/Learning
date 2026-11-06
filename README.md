@@ -9,9 +9,9 @@ To run the app locally:
 
 | Tool | Used for |
 | --- | --- |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | SQL Server, migrations and the API in Docker Compose |
-| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Building, `dotnet format`, running outside the containers |
-| [VS Code](https://code.visualstudio.com/) with the recommended extensions (`.vscode/extensions.json`) | Editing, debugging, `Api/Api.http` |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | SQL Server, migrations and the API in Docker Compose; the integration tests |
+| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Building, testing, `dotnet format`, running outside the containers |
+| [VS Code](https://code.visualstudio.com/) with the recommended extensions (`.vscode/extensions.json`) | Editing, debugging, `src/Api/Api.http` |
 | [Git](https://git-scm.com/) (on Windows, with Git Bash) | Cloning; the shell commands in the READMEs |
 
 To set up Azure (see [infra/README.md](infra/README.md)), also:
@@ -61,7 +61,7 @@ docker compose down              # stop; keeps the database
 docker compose down -v           # stop and delete the database
 ```
 
-Try it with `curl http://localhost:9000/tasks` or the requests in `Api/Api.http`.
+Try it with `curl http://localhost:9000/tasks` or the requests in `src/Api/Api.http`.
 
 ### Debugging
 
@@ -83,11 +83,21 @@ If VS Code tasks fail with `C:Users…docker.EXE: command not found`, set
 
 ```sh
 cs='Server=localhost,1433;Database=Learning;User Id=sa;Password=<password>;TrustServerCertificate=True'
-dotnet user-secrets --project Migrations set ConnectionStrings:Database "$cs"
-dotnet user-secrets --project Migrations set EnsureDatabase true
-dotnet user-secrets --project Api set ConnectionStrings:Database "$cs"
+dotnet user-secrets --project src/Migrations set ConnectionStrings:Database "$cs"
+dotnet user-secrets --project src/Migrations set EnsureDatabase true
+dotnet user-secrets --project src/Api set ConnectionStrings:Database "$cs"
 
 docker compose up -d --wait sql
-dotnet run --project Migrations
-dotnet run --project Api               # http://localhost:5126 (set Api_HostAddress in Api/Api.http)
+dotnet run --project src/Migrations
+dotnet run --project src/Api           # http://localhost:5126 (set Api_HostAddress in src/Api/Api.http)
+```
+
+## Running the tests
+
+Docker must be running: the integration tests start their own SQL Server container.
+
+```sh
+dotnet test                                      # all tests
+dotnet test --project tests/Api.Tests            # unit tests only (no Docker)
+dotnet test --project tests/Api.IntegrationTests
 ```

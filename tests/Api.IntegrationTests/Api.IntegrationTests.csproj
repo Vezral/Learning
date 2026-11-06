@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Respawn" />
+    <PackageReference Include="Testcontainers.MsSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Api\Api.csproj" />
+    <!-- The database gets the same schema as production, from the DbUp scripts. -->
+    <ProjectReference Include="..\..\src\Migrations\Migrations.csproj" />
+  </ItemGroup>
+
+  <!-- The harness (Fixtures/) is used by every test. -->
+  <ItemGroup>
+    <Using Include="Api.IntegrationTests.Fixtures" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Copied to the output root, where SeededApiFactory reads it. -->
+    <None Include="Fixtures\Seed.sql" Link="Seed.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
