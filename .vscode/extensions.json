@@ -1,5 +1,6 @@
 {
   "recommendations": [
+    "editorconfig.editorconfig",
     "ms-dotnettools.csdevkit",
     "adrianwilczynski.user-secrets",
     "ms-azuretools.vscode-containers",

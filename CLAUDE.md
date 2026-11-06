@@ -203,8 +203,9 @@ See `infra/README.md` for the runbook.
     `Available`); the apps and migration jobs stay in eastus2.
   - Local development runs in Docker Compose (sql → migrations → api, data in the `sql-data` volume); *Containers:
     .NET Launch* debugs the API container.
-- **To do: add an `.editorconfig`** at the repo root so editors and `dotnet format` share one style (indentation,
-  LF line endings, C# conventions matching the existing code).
+- **Done (2026-11-06): `.editorconfig`** at the repo root: LF/UTF-8 (CRLF for `.bat`/`.cmd`/`.ps1`, as in
+  `.gitattributes`), 4-space indent (2 for Terraform, as `terraform fmt` requires), and C# conventions matching
+  the existing code at `warning` (IDE + `dotnet format`, not the build). `dotnet format --verify-no-changes` passes.
 - **To do: add a `justfile`** at the repo root for routine local commands, like npm scripts (e.g. `up`:
   `docker compose up -d --build`; `down`; `db-reset`: `down -v` + `up`; `logs`: `docker compose logs -f api`).
   Document installing `just` and the recipes in `infra/README.md` (*Local development*).
@@ -265,3 +266,10 @@ See `infra/README.md` for the runbook.
 - **Git Bash on Windows** rewrites arguments starting with `/` (e.g. `az … --scope /subscriptions/…`). Prefix such
   commands with `MSYS_NO_PATHCONV=1`.
 - Line endings are LF everywhere (`.gitattributes`); pipelines and Docker builds run on Linux.
+- **Code style is in `.editorconfig`**; check it with `dotnet format Learning.slnx --verify-no-changes` (or fix with
+  `dotnet format Learning.slnx`). The build enforces it too (`EnforceCodeStyleInBuild` and `TreatWarningsAsErrors`
+  in `Directory.Build.props`), so a style `warning` fails `dotnet build` and the Docker images. So does any compiler
+  or NuGet warning, including a newly published vulnerability in a package (`NU1901`–`NU1904`): fix it by updating or
+  pinning the package, as for `System.Security.Cryptography.Pkcs`.
+- **`.editorconfig` rules are never `suggestion`:** either `warning` (enforced; `dotnet format` fixes or reports it)
+  or `silent` (only offered as a refactoring). A suggestion is neither enforced nor quiet.

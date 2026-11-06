@@ -14,6 +14,7 @@ trigger:
       - Api
       - Migrations
       - .dockerignore
+      - .editorconfig
       - Learning.slnx
       - pipelines/api-build-push.yml
       - pipelines/vars

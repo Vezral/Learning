@@ -1,0 +1,10 @@
+{
+    // Formatters (e.g. the built-in JSON one on format on save) read these, not .editorconfig, and would otherwise
+    // undo what the EditorConfig extension applies. Keep them in line with .editorconfig.
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+    "files.eol": "\n",
+    "[markdown]": {
+        "files.trimTrailingWhitespace": false
+    }
+}
