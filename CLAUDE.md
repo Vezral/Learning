@@ -274,5 +274,10 @@ See `infra/README.md` for the runbook.
   in `Directory.Build.props`), so a style `warning` fails `dotnet build` and the Docker images. So does any compiler
   or NuGet warning, including a newly published vulnerability in a package (`NU1901`–`NU1904`): fix it by updating or
   pinning the package, as for `System.Security.Cryptography.Pkcs`.
+- **No default value for `CancellationToken` parameters** (`CancellationToken cancellationToken = default`): every
+  caller passes one, so a forgotten token is a compile error rather than a request that can't be cancelled. No
+  analyzer rule covers this (CA2016 only flags a token that isn't passed on), so check it by hand. Interfaces over
+  framework types (e.g. `IAppDbContext.SaveChangesAsync`) drop the default too; the framework method still
+  implements them.
 - **`.editorconfig` rules are never `suggestion`:** either `warning` (enforced; `dotnet format` fixes or reports it)
   or `silent` (only offered as a refactoring). A suggestion is neither enforced nor quiet.

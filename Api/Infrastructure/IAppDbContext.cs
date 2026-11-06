@@ -11,5 +11,5 @@ public interface IAppDbContext
 {
     DbSet<TaskItem> Tasks { get; }
 
-    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
