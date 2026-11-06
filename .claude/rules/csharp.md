@@ -18,7 +18,10 @@ paths:
 - **`.editorconfig` rules are never `suggestion`:** `warning` (enforced; `dotnet format` fixes or reports it) or
   `silent` (only offered as a refactoring). A suggestion is neither enforced nor quiet.
 - Shared project properties go in `Directory.Build.props`; a csproj keeps only project-specific ones (SDK,
-  `UserSecretsId`, packages). The Dockerfiles copy `Directory.Build.props` before `dotnet restore`.
+  `UserSecretsId`, package references). The Dockerfiles copy `Directory.Build.props` before `dotnet restore`.
+- **Package versions live only in `Directory.Packages.props`** (Central Package Management): a csproj has
+  `<PackageReference Include="…" />` without `Version`. A vulnerable transitive package is pinned there with a
+  `PackageVersion` (transitive pinning is on), not with an extra `PackageReference`.
 
 ## Rules
 
