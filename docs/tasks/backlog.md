@@ -20,6 +20,7 @@ here.
   VPN. ACR and state storage stay on public endpoints with Entra auth (private endpoints need ACR Premium and agents
   inside the VNet).
 
+
 ## Later
 
 - **southeastasia** once the subscription allows more Container Apps environments: extend `app_locations`

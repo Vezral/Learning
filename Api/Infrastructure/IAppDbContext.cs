@@ -1,4 +1,4 @@
-using Api.Features.Tasks;
+using Api.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Infrastructure;
@@ -6,7 +6,7 @@ namespace Api.Infrastructure;
 /// <summary>What endpoints use of <see cref="AppDbContext"/>, so they can be tested with a mock.</summary>
 public interface IAppDbContext
 {
-    DbSet<TaskItem> Tasks { get; }
+    DbSet<TEntity> Set<TEntity>() where TEntity : class, IEntity;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

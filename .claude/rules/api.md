@@ -9,11 +9,22 @@ ASP.NET Core (.NET 10) minimal API. `Dockerfile` builds with the repo root as co
 
 ## Structure
 
-- `Features/<Feature>/` — endpoints, entities and their `IEntityTypeConfiguration` (e.g. `Features/Tasks/`, CRUD at
-  `/tasks`). The namespace matches the folder (`Api.Features.Tasks`, enforced).
-- `Infrastructure/` — EF Core for data access only: `AppDbContext` picks up every configuration with
-  `ApplyConfigurationsFromAssembly`. **No EF migrations**: the schema comes from `Migrations/Schema`, so the model must
-  match it.
+- `Features/<Feature>/` — endpoints, entities and their configuration (e.g. `Features/Tasks/`, CRUD at `/tasks`).
+  The namespace matches the folder (`Api.Features.Tasks`, enforced). A new feature edits no shared file:
+  - Endpoints: a class implementing `IEndpoints` (`Common/`); `app.MapEndpoints()` maps every one. Link to other
+    endpoints by route name (`TypedResults.CreatedAtRoute(…, "GetTask", …)`), not a hand-built path.
+  - Entities implement `IEntity` (`Guid Id`), plus `IAuditable` for `CreatedDate`/`UpdatedDate`. **EF Core sets
+    all three; endpoints never do** (private setters): value generators on add (`SqlServerGuidValueGenerator`,
+    `AuditDateValueGenerator`, one timestamp for both dates), and `UpdatedDateInterceptor` on entities in the
+    `Modified` state. The generated values are set by `Add()`, so `Id` can be used before `SaveChangesAsync`. A
+    change to only a child or owned entity doesn't bump the parent's `UpdatedDate`.
+  - Configurations derive from `EntityTypeConfiguration<TEntity>` (`Infrastructure/`), which configures what all
+    entities share (the generators above) before `ConfigureEntity`.
+- `Infrastructure/` — EF Core for data access only. `AppDbContext` adds every `IEntity` to the model and every
+  configuration with `ApplyConfigurationsFromAssembly`. Endpoints use `db.Set<TEntity>()`; no `DbSet` property per
+  entity. **No EF migrations**: the schema comes from `Migrations/Schema`, so the model must match it.
+- HTTP only behind the Container Apps ingress: no HTTPS redirection; forwarded headers (`X-Forwarded-Proto`) make
+  generated URLs `https`.
 - `Common/` — shared helpers, e.g. `SqlServerGuid` (IDs in SQL Server's `UNIQUEIDENTIFIER` sort order).
 - DI: a Scrutor scan in `Program.cs` registers every class under its matching interface (`Foo` as `IFoo`, scoped).
   Endpoints take `IAppDbContext`, not `AppDbContext`.
