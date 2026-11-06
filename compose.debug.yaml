@@ -2,7 +2,7 @@
 #   docker compose -f compose.yaml -f compose.debug.yaml up -d --build
 # Builds the API in Debug (symbols, no optimisation) and mounts the host's .NET debugger (vsdbg) at the path
 # launch.json attaches with (/remote_debugger/vsdbg). The Container Tools extension installs it in ~/.vsdbg on first
-# use; to install it yourself, see infra/README.md ("Local development").
+# use; to install it yourself, see README.md ("Debugging").
 
 services:
   api:

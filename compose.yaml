@@ -1,7 +1,7 @@
-# Local development stack (infra/README.md, "Local development"): SQL Server, the migrations (run once per `up`) and
+# Local development stack (README.md, "Running the app locally"): SQL Server, the migrations (run once per `up`) and
 # the API at http://localhost:9000. The database lives in the sql-data volume, so it survives `docker compose down`
 # (add -v to start from scratch).
-# The sa password comes from the gitignored .env next to this file: MSSQL_SA_PASSWORD=<password>.
+# The sa password comes from the gitignored .env next to this file, created from .env.template.
 # Debugging from VS Code adds compose.debug.yaml ("Containers: .NET Launch").
 
 name: learning

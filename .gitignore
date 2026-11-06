@@ -81,6 +81,7 @@ coverage*/
 # Local environment & Secrets
 .env
 .env.*
+!.env.template
 secrets.json
 appsettings.Local.json
 

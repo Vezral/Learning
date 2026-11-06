@@ -1,0 +1,41 @@
+---
+paths:
+  - "pipelines/**"
+---
+
+# Azure Pipelines (`pipelines/`)
+
+Azure Pipelines YAML; paths below are relative to `pipelines/`. Each file is named after its Azure DevOps pipeline.
+The pipelines, environments, approvals and `sc-learning-terraform` are registered by hand (`infra/README.md`); they
+are not in Terraform because whatever applies them could edit prod's approvals.
+
+## Pipelines
+
+- `terraform-infra.yml` — Plan → approval → Apply for `infra` (`shared`), then dev, then prod
+  (`templates/terraform.yml`, approval environments `terraform-infra`, `terraform-infra-<env>`). A stack is planned
+  only after the previous one was applied or had no changes.
+- `api-build-push.yml` — builds and pushes `api` and `api-migrations` (`:<YYYYMMDD>.<n>` + `latest`) to the shared
+  ACR when image inputs change on `main` (include-list path trigger: add any new input). The tag is the run's default
+  build number (`$(Build.BuildNumber)`, no `name:` override).
+- `api-deploy.yml` — triggered by `api-build-push`: per environment, a `Migrate` job sets `api-migrations:<tag>` on the
+  migration job, starts it and polls it to `Succeeded`; then each region runs `az containerapp update` and a `/tasks`
+  smoke test against the new revision (`templates/app-deploy.yml`). Dev, then prod after approval on
+  `app-prod-eastus2` (a later region is deployed `after` eastus2, without its own approval). A manual run with an
+  older build rolls the app back; migrations only go forward.
+
+## Values
+
+- Values from Azure (state store, ACR name, service connection names and IDs) live in committed **variable
+  templates**: `vars/shared.yml`, and `vars/dev.yml` / `prod.yml` (prefixed with the env name, since all are included
+  at pipeline level). Copied by hand from `terraform output` or the portal. Unlike variable groups they exist at
+  compile time (`${{ variables.x }}`), so they can set `azureSubscription` and `environment`.
+- Variable groups are for secrets only (none today).
+
+## Gotchas
+
+- **Create an Azure DevOps environment and its approval before the first run that uses it.** A deployment job
+  auto-creates a missing environment *without* checks, so the first Apply would run unapproved.
+- **Don't use `succeeded()` in a stage condition after a stage that may be skipped**: for stages it checks the whole
+  upstream graph, so a skipped `Apply_shared` also skipped dev and prod. Check `dependencies.<stage>.result`.
+- **Image labels aren't shown in the ACR portal** (config blob, not manifest):
+  `docker buildx imagetools inspect <acr>.azurecr.io/api:<tag> --format '{{json .Image.Config.Labels}}'`.
