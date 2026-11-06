@@ -118,6 +118,9 @@ sake.
   EF migrations; endpoints take `IAppDbContext`, registered with every other class/`I<Class>` pair by a Scrutor scan
   in `Program.cs`) and `Common/` (shared helpers, e.g. `SqlServerGuid` for IDs in SQL Server's sort order).
   `Api/Dockerfile` builds with the repo root as context.
+- `Directory.Build.props` — properties shared by every project (target framework, nullable, implicit usings, code
+  style enforced on build, warnings as errors). Project-specific ones (`UserSecretsId`, SDK, packages) stay in the
+  csproj. The Dockerfiles copy it before `dotnet restore`; `api-build-push` triggers on it and on `.editorconfig`.
 - `Migrations/` — DbUp console app and its image (`api-migrations`, `Migrations/Dockerfile`). `Schema/*.sql` run
   once each in name order (journal `dbo.SchemaVersions`); `Permissions/*.sql` run every time and create the app
   identity's database user (`WITH SID = <client ID>, TYPE = E`). Config: `ConnectionStrings:Database`,
@@ -149,7 +152,7 @@ sake.
   variable.
 - `pipelines/api-build-push.yml` — builds and pushes the API and migrator images (`api` and `api-migrations`,
   `:<YYYYMMDD>.<n>` + `latest`) to the shared ACR when image inputs change on `main` (`Api/`, `Migrations/`,
-  `.dockerignore`, `Learning.slnx`, `api-build-push.yml`,
+  `.dockerignore`, `.editorconfig`, `Directory.Build.props`, `Learning.slnx`, `api-build-push.yml`,
   `pipelines/vars/`); include-list trigger. The tag is the run's default build number (`$(Build.BuildNumber)`, no
   `name:` override). Pipeline YAML files are named after their Azure DevOps pipeline.
 - `pipelines/terraform-infra.yml` — Plan → approval → Apply for `infra` (`shared`), then dev, then prod, each

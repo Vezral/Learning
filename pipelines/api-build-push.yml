@@ -15,6 +15,7 @@ trigger:
       - Migrations
       - .dockerignore
       - .editorconfig
+      - Directory.Build.props
       - Learning.slnx
       - pipelines/api-build-push.yml
       - pipelines/vars
