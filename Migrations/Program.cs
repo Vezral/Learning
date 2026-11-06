@@ -4,11 +4,7 @@ using DbUp.Helpers;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
-// Applies the SQL scripts to one database:
-//   1. Schema/*.sql, each once, in name order, journaled in dbo.SchemaVersions.
-//   2. Permissions/*.sql on every run (idempotent): the app identity's database user. Azure only.
-// Locally it runs against the SQL Server container with a SQL login (user secrets); in Azure it is the
-// caj-learning-migrate-<env>-<region> Container Apps job, signed in as its managed identity (infra/modules/environment).
+// Applies Schema/*.sql once each (journaled in dbo.SchemaVersions), then Permissions/*.sql on every run (Azure only).
 
 var config = new ConfigurationBuilder()
     .AddUserSecrets<Program>(optional: true)
@@ -68,8 +64,7 @@ static bool Succeeded(DatabaseUpgradeResult result)
     return result.Successful;
 }
 
-// A paused serverless database resumes on the first connection, which fails (error 40613) until it is online, up to
-// about a minute later. Locally this also covers a container that is still starting.
+// Waits for a paused serverless database to resume (error 40613, up to a minute) or a local container to start.
 static async Task WaitForDatabaseAsync(string connectionString)
 {
     const int attempts = 12;

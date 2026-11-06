@@ -22,6 +22,9 @@ paths:
 
 ## Rules
 
+- **Comments are terse: one line where possible.** Say why, not what the code already says. A two-line comment
+  should be rare; a comment of three or more lines is a strong sign the code should be simplified (better names,
+  a smaller method, a named type) rather than explained. This includes XML doc comments.
 - **No default value for `CancellationToken` parameters** (`CancellationToken cancellationToken = default`): every
   caller passes one, so a forgotten token is a compile error rather than a request that can't be cancelled. No
   analyzer covers this (CA2016 only flags a token that isn't passed on), so check it by hand. Interfaces over
