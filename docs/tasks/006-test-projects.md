@@ -1,7 +1,7 @@
 # 006: Test projects for the API
 
 - **Started:** 2026-11-06
-- **Status:** in progress
+- **Status:** done (2026-11-06)
 
 ## Goal
 
@@ -41,14 +41,16 @@ images are built.
 - [x] Pin the SDK in `global.json` (10.0.403, `latestFeature`); `api-build-push` installs it (`useGlobalJson`)
 - [x] Integration test layout: `Fixtures/` (harness), `Features/` (mirrors `src/Api`; endpoint-wide tests at its root)
 - [x] Tests appear and run in VS Code's Test Explorer (checked by hand)
-- [ ] Commit, and see the first `api-build-push` run pass in Azure DevOps
+- [x] Commit (`4847e79`), and see the first `api-build-push` run pass in Azure DevOps
 
 ## Verification
 
 Locally: `dotnet build -c Release` and `dotnet format --verify-no-changes` pass; `dotnet test` runs 18 tests (7 unit,
 11 integration), all passing, twice in a row; a property removed from an approved snapshot fails it; a GET endpoint
-without a URL fails `EveryGetEndpointHasAUrl`; the Compose stack builds from `src/` and answers `/tasks`. Not yet: the
-pipeline's test steps on a Microsoft-hosted agent.
+without a URL fails `EveryGetEndpointHasAUrl`; the Compose stack builds from `src/` and answers `/tasks`.
+
+In Azure DevOps (checked by hand): `api-build-push` ran the tests on the Microsoft-hosted agent (SQL Server via
+Testcontainers), all passing, then built and pushed the images; `api-deploy` deployed them.
 
 ## Notes
 
