@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Api.Common;
 
 namespace Api.IntegrationTests.Features;
 
@@ -31,7 +32,8 @@ public class GetEndpointsTests(SeededApiFactory factory) : IClassFixture<SeededA
     public void NoUnusedSnapshots()
     {
         var expected = GetEndpoint.All(factory.Services)
-            .Select(endpoint => $"{SnapshotPrefix}{GetEndpoint.From(endpoint).Name}{ApprovedSuffix}");
+            .Where(endpoint => endpoint.Metadata.GetMetadata<TestIgnoreAttribute>() is null)
+            .Select(endpoint => $"{SnapshotPrefix}{GetEndpoint.NameOf(endpoint)}{ApprovedSuffix}");
 
         var approved = Directory
             .GetFiles(Path.Combine(ThisDirectory(), "Snapshots"), $"{SnapshotPrefix}*{ApprovedSuffix}")

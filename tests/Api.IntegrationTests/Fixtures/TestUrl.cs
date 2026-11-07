@@ -15,6 +15,12 @@ public static class TestUrl
         var routeValues = endpoint.Metadata.GetOrderedMetadata<TestRouteValueAttribute>();
         var queryValues = endpoint.Metadata.GetOrderedMetadata<TestQueryValueAttribute>();
 
+        var duplicates = routeValues.Concat<TestValueAttribute>(queryValues)
+            .GroupBy(value => value.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key);
+        Check(endpoint, duplicates, "has more than one test value for");
+
         var missing = pattern.Parameters.Select(p => p.Name)
             .Where(name => !routeValues.Any(value => Is(value, name)));
         var unknown = routeValues.Where(value => !pattern.Parameters.Any(p => Is(value, p.Name))).Select(v => v.Name)

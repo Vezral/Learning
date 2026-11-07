@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Api.Common;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -47,7 +48,7 @@ public sealed class GetEndpoint : IXunitSerializable
     public override string ToString() => $"{Name} ({Route})";
 
     // Unnamed shows its display name.
-    private static string NameOf(Endpoint endpoint) =>
+    public static string NameOf(Endpoint endpoint) =>
         $"{EndpointsClass(endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType)?.Name}."
         + (endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName ?? endpoint.DisplayName);
 
@@ -67,9 +68,12 @@ public sealed class GetEndpoints : TheoryData<GetEndpoint>
             .UseEnvironment("Testing")
             .UseSetting("ConnectionStrings:Database", "Server=unused"));
 
-        foreach (var endpoint in GetEndpoint.All(app.Services).Select(GetEndpoint.From).OrderBy(e => e.Name, StringComparer.Ordinal))
+        foreach (var endpoint in GetEndpoint.All(app.Services).OrderBy(GetEndpoint.NameOf, StringComparer.Ordinal))
         {
-            Add(endpoint);
+            Add(new TheoryDataRow<GetEndpoint>(GetEndpoint.From(endpoint))
+            {
+                Skip = endpoint.Metadata.GetMetadata<TestIgnoreAttribute>()?.Reason,
+            });
         }
     }
 }

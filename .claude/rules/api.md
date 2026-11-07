@@ -29,7 +29,8 @@ ASP.NET Core (.NET 10) minimal API. `Dockerfile` builds with the repo root as co
   generated URLs `https`.
 - `Common/` — shared helpers, e.g. `SqlServerGuid` (IDs in SQL Server's `UNIQUEIDENTIFIER` sort order).
 - **A GET endpoint with route or query parameters declares its test values**: `[TestRouteValue]` /
-  `[TestQueryValue]` on the handler method. Metadata only, used by `GetEndpointsTests` (`.claude/rules/tests.md`).
+  `[TestQueryValue]` on the handler method; `[TestIgnore("reason")]` for one that can't be snapshotted. Metadata
+  only, used by `GetEndpointsTests` (`.claude/rules/tests.md`).
 - DI: a Scrutor scan in `Program.cs` registers every class under its matching interface (`Foo` as `IFoo`, scoped).
   Endpoints take `IAppDbContext`, not `AppDbContext`.
 - Connection string `ConnectionStrings:Database`: the `sa` login locally (Compose environment variable, or user

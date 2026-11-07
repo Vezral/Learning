@@ -12,6 +12,11 @@
     <ProjectReference Include="..\..\src\Migrations\Migrations.csproj" />
   </ItemGroup>
 
+  <!-- preEnumerateTheories: each GET endpoint is its own test in Test Explorer before it runs. -->
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The harness (Fixtures/) is used by every test. -->
   <ItemGroup>
     <Using Include="Api.IntegrationTests.Fixtures" />

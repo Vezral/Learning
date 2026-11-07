@@ -11,10 +11,11 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
 
 - **One test project per kind and project**, mirroring the project's folders and namespaces:
   `tests/<Project>.Tests` (unit; no Docker, no database) and `tests/<Project>.IntegrationTests`.
-- **Tests never sit beside helpers; nothing at a project's root but the csproj.** Tests of one feature or class go
-  in the folder mirroring `src/` (`Features/Tasks/`); tests across every endpoint at the root of `Features/`
-  (`GetEndpointsTests`), since every endpoint lives in a feature folder; the harness (fixtures, factories, snapshot
-  helpers) in `Fixtures/`, a name `src/` doesn't use, imported everywhere by a global `<Using>`.
+- **Tests never sit beside helpers; nothing at a project's root but the csproj** (and `xunit.runner.json`, which xUnit
+  reads from the output folder). Tests of one feature or class go in the folder mirroring `src/` (`Features/Tasks/`);
+  tests across every endpoint at the root of `Features/` (`GetEndpointsTests`), since every endpoint lives in a
+  feature folder; the harness (fixtures, factories, snapshot helpers) in `Fixtures/`, a name `src/` doesn't use,
+  imported everywhere by a global `<Using>`.
   Non-fixture helpers, once there are several, go in `Support/`.
 - **Integration tests use a real SQL Server**, never EF's InMemory provider (it can't catch drift between the EF model
   and `Migrations/Schema`). One container per test run (`SqlServerFixture`, an assembly fixture; the `compose.yaml`
@@ -36,10 +37,11 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
   **A new GET endpoint needs no test edit**: `GetEndpoints` (`Fixtures/GetEndpoint.cs`, `IXunitSerializable` rows)
   finds every GET endpoint at discovery, without a database; `TestUrl` builds its URL from values declared on the
   endpoint (`src/Api/Common`): `[TestRouteValue("id", "<dev data Id>")]` / `[TestQueryValue(…)]` on a handler
-  method. Every route parameter needs a value, and a route value must name a route parameter; otherwise the test
-  fails naming it.
-  Route values are dev-data keys: a dev-data export that changes them changes the attributes too.
-  `NoUnusedSnapshots` fails on an approved file whose endpoint no longer exists (renamed or removed): delete it.
+  method. Every route parameter needs exactly one value, and a route value must name a route parameter; otherwise
+  the test fails naming it. Route values are dev-data keys: a dev-data export that changes them changes the
+  attributes too. Each endpoint is its own test case before it runs (`preEnumerateTheories` in that project's
+  `xunit.runner.json`; turn it off if discovery gets slow). `[TestIgnore("reason")]` skips an endpoint that can't be snapshotted (reported as skipped).
+  `NoUnusedSnapshots` fails on an approved file whose endpoint no longer exists or is ignored: delete it.
   Approved files are committed in `Snapshots/` (`GetEndpointsTests.GetMatchesSnapshot.<Class>.<Name>.approved.json`).
   A failing snapshot writes `.received.json` (gitignored): review it, then approve by copying it over the
   `.approved.json` (no diff tool is launched). If a response ever gets a value that changes per run, scrub it in

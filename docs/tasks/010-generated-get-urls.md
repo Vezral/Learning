@@ -19,7 +19,9 @@ A new GET endpoint gets a JSON snapshot without editing `GetEndpointsTests` (it 
   which minimal APIs add to the endpoint metadata. A `.WithTestOption(x => x.WithTestRouteValue(…)
   .WithTestQueryValue(…))` builder for lambdas was added, then removed while nothing used it. `TestUrl` binds them
   with ASP.NET's `TemplateBinderFactory` (constraints; values that aren't route parameters become the query string)
-  and fails on a route parameter without a value or a value without a parameter.
+  and fails on a route parameter without a value, a value without a parameter, or the same name twice.
+- **`[TestIgnore("reason")]`** (the other project's `ActionTestIgnore`): the row gets xUnit's `Skip`, so the endpoint
+  shows as skipped with its reason, and `NoUnusedSnapshots` treats a leftover snapshot of it as unused.
 - **Dropped: route values by convention** (first row of the 200 response's entity, each parameter from the property
   of the same name). It worked, but it hid which row a snapshot shows, read the database to build a URL, and needed
   an override anyway for query strings and parameters that aren't entity properties. Explicit values are one line per
@@ -31,7 +33,7 @@ A new GET endpoint gets a JSON snapshot without editing `GetEndpointsTests` (it 
 
 - [x] `Fixtures/GetEndpoint.cs` (serializable row + discovery), `Fixtures/TestUrl.cs` (URL from the endpoint's test values).
 - [x] Rewrite `GetEndpointsTests`; remove `_urls` and `EveryGetEndpointHasAUrl`; add `NoUnusedSnapshots`.
-- [x] `TestRouteValueAttribute` / `TestQueryValueAttribute` (`src/Api/Common`);
+- [x] `TestRouteValueAttribute` / `TestQueryValueAttribute` / `TestIgnoreAttribute` (`src/Api/Common`);
   `[TestRouteValue]` on `TaskEndpoints.Get`.
 - [x] `.claude/rules/tests.md`, `api.md`; remove from `backlog.md`.
 
@@ -43,12 +45,11 @@ A new GET endpoint gets a JSON snapshot without editing `GetEndpointsTests` (it 
 - Temporary checks (reverted): a lambda `GET /tasks/{id:guid}/echo` with `.WithTestOption(…)` (one route, two query
   values; the builder since removed) was found and wrote a `.received.json` with all three values; one without a value for `{id}` failed with
   "has no test value for route parameter: id"; a route value `nope` on a route without parameters failed; a stray
-  `…TaskEndpoints.Gone.approved.json` failed `NoUnusedSnapshots`.
+  `…TaskEndpoints.Gone.approved.json` failed `NoUnusedSnapshots`; a `[TestIgnore]` endpoint was reported as skipped
+  and wrote no snapshot; two `[TestRouteValue]`s for `id`/`ID` failed with "has more than one test value for: id".
 
 ## Notes
 
-- xUnit v3 4.x doesn't pre-enumerate theories by default, so Test Explorer shows one `GetMatchesSnapshot` node until it
-  runs (results are still per endpoint). `preEnumerateTheories` in `xunit.runner.json` would list each one up front, at
-  the cost of building the app on every discovery.
-- Not ported from the other project: `ActionTestIgnore` (for an endpoint that can't be snapshotted). Add a
-  `[TestIgnore("reason")]` when one appears.
+- xUnit v3 4.x doesn't pre-enumerate theories by default, so Test Explorer showed one `GetMatchesSnapshot` node until
+  it ran. Turned on `preEnumerateTheories` (`tests/Api.IntegrationTests/xunit.runner.json`): starting the app at
+  discovery takes discovery from ~0.15 s to ~0.29 s; turn it off if that grows into a problem.
