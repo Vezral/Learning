@@ -13,6 +13,7 @@ To run the app locally:
 | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Building, testing, `dotnet format`, running outside the containers |
 | [VS Code](https://code.visualstudio.com/) with the recommended extensions (`.vscode/extensions.json`) | Editing, debugging, `src/Api/Api.http` |
 | [Git](https://git-scm.com/) (on Windows, with Git Bash) | Cloning; the shell commands in the READMEs |
+| [just](https://just.systems/) (optional) | Shortcuts for the local stack (`justfile`) |
 
 To set up Azure (see [infra/README.md](infra/README.md)), also:
 
@@ -27,7 +28,7 @@ To set up Azure (see [infra/README.md](infra/README.md)), also:
 On Windows, the tools install with winget:
 
 ```powershell
-winget install Docker.DockerDesktop Microsoft.DotNet.SDK.10 Microsoft.VisualStudioCode Git.Git
+winget install Docker.DockerDesktop Microsoft.DotNet.SDK.10 Microsoft.VisualStudioCode Git.Git Casey.Just
 winget install Microsoft.AzureCLI Hashicorp.Terraform Microsoft.Sqlcmd
 ```
 
@@ -50,15 +51,29 @@ symbols, without `$` or `;`. To generate one in Git Bash:
 echo "Aa1-$(openssl rand -base64 24 | tr -d '+/=')"
 ```
 
-To change it later, run `docker compose down -v` (deletes the local database) and start again.
+To change it later, run `just docker-reset-db` (deletes the local database).
 
 ### Starting the stack
 
 ```sh
-docker compose up -d --build     # SQL Server, migrations, then the API on http://localhost:9000
-docker compose logs -f api
-docker compose down              # stop; keeps the database
-docker compose down -v           # stop and delete the database
+just docker-up          # SQL Server, migrations, then the API on http://localhost:9000
+just docker-logs        # follow the API's logs; `just docker-logs migrations` for another service
+just docker-down        # stop; keeps the database
+just docker-reset-db    # delete the database and start again
+```
+
+`just` alone lists the recipes. Without `just`, run the commands from `justfile` (`docker compose …`).
+
+To complete recipe names with Tab, add to your PowerShell profile (`notepad $PROFILE`):
+
+```powershell
+just --completions powershell | Out-String | Invoke-Expression
+```
+
+or to `~/.bashrc` (Git Bash also needs a `~/.bash_profile` containing `. ~/.bashrc`):
+
+```sh
+eval "$(just --completions bash)"
 ```
 
 Try it with `curl http://localhost:9000/tasks` or the requests in `src/Api/Api.http`.

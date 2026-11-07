@@ -5,9 +5,6 @@ here.
 
 ## Next
 
-- **`justfile`** at the repo root for routine local commands, like npm scripts: `up` (`docker compose up -d
-  --build`), `down`, `db-reset` (`down -v` + `up`), `logs` (`docker compose logs -f api`). Document installing `just`
-  and the recipes in `README.md` (*Running the app locally*).
 - **Pin image versions instead of floating tags, with automated update checks.** Floating today:
   `mssql/server:2022-latest` (`compose.yaml`, `tests/Api.IntegrationTests/SqlServerFixture.cs`, keep both on the same
   pin), the .NET images in both Dockerfiles (`sdk:10.0` → `sdk:10.0.403` to match `global.json`, `aspnet:10.0`,

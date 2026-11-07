@@ -52,6 +52,7 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
   identity, Container Apps environments). `infra/environments/<env>/` → `infra/modules/environment` →
   `modules/app-region`.
 - `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`; `templates/`; `vars/`.
+- `justfile` — local stack shortcuts (`docker-up`, `docker-down`, `docker-reset-db`, `docker-logs`).
 - `compose.yaml` — local stack: SQL Server (`sql-data` volume, `sa` password from the gitignored `.env`), one-off
   `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` + *Containers: .NET Launch* debug the
   API container.
