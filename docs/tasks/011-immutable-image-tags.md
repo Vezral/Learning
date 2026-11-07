@@ -1,7 +1,7 @@
 # 011: Immutable image tags
 
 - **Started:** 2026-11-07
-- **Status:** in progress
+- **Status:** done (2026-11-07)
 
 ## Goal
 
@@ -16,9 +16,8 @@ recreated), so a tag running in prod could change without the prod approval.
 - **Check before building** for a clear failure: if the tag exists, read its `org.opencontainers.image.revision`
   label (`docker buildx imagetools inspect`). Another commit → fail with what to do. Same commit (a re-run, e.g. after
   the lock step failed) → skip the build and re-apply the lock, so the step is idempotent.
-- **No new role expected**: the docs say `AcrPush` (classic "RBAC Registry Permissions" mode, which this registry
-  uses) covers managing tags. Unverified until the first run; if the lock is refused, the image is already pushed and
-  a re-run only retries the lock.
+- **No new role**: `AcrPush` (classic "RBAC Registry Permissions" mode, which this registry uses) covers managing
+  tags, including the lock; confirmed by the first run.
 - Rejected: a different tag scheme (`name:` with the commit SHA or `$(Build.BuildId)`, unique per pipeline but not
   readable); ABAC repository permissions mode (would replace `AcrPull`/`AcrPush` everywhere for no gain here).
 
@@ -26,14 +25,22 @@ recreated), so a tag running in prod could change without the prod approval.
 
 - [x] Check + lock in `pipelines/api-build-push.yml`.
 - [x] `.claude/rules/pipelines.md`, `infra/README.md` (check the lock); remove from `backlog.md`.
-- [ ] Push; the next `api-build-push` run proves `AcrPush` can lock (or add the missing permission in `infra/main.tf`).
-- [ ] Lock the existing date tags once by hand (`az acr repository update … --write-enabled false
+- [x] Push; the next `api-build-push` run proves `AcrPush` can lock.
+- [x] Lock the existing date tags once by hand (`az acr repository update … --write-enabled false
   --delete-enabled false` per tag, as the admin group).
 
 ## Verification
 
-<!-- How it was proven to work. -->
+- Run `20261107.1` built, pushed and locked both images (the build identity, `AcrPush` only), then deployed:
+  `az acr repository show-tags --detail` shows `20261107.1` with `writeEnabled`/`deleteEnabled` `false` in `api` and
+  `api-migrations`, `latest` still `true`.
+- Older tags (`api` 20261030.2 – 20261106.1, `api-migrations` 20261104.1 – 20261106.1) locked by hand; afterwards
+  only `latest` is unlocked in either repository.
 
 ## Notes
 
 - `az acr repository show --image <repo>:<tag>` exits non-zero when the tag doesn't exist; that's the existence check.
+- `--write-enabled false` alone already blocks deletes; `--delete-enabled false` makes the lock explicit. A future
+  cleanup (`acr purge`) skips locked tags unless given `--include-locked`.
+- Not exercised: the duplicate-tag failure and the same-commit re-run path (they need a recreated pipeline or a
+  re-run).
