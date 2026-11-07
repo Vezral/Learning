@@ -40,5 +40,4 @@ here.
 
 ## Deferred
 
-- OCI *annotations* (`docker buildx --annotation`) so the commit shows in the ACR portal.
 - A push step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).
