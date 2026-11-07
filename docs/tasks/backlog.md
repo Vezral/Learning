@@ -15,14 +15,6 @@ here.
   does (self-hosted, a scheduled pipeline) and covers NuGet with Central Package Management, Dockerfiles, Compose,
   `global.json` and Terraform, opening a PR per update. A lighter alternative is a scheduled pipeline that fails on
   `dotnet list package --outdated`.
-- **Generate `GetEndpointsTests._urls` instead of hand-listing a URL per GET endpoint**: build each URL from the
-  endpoint's route pattern (`RouteEndpoint.RoutePattern`, already enumerated by `EveryGetEndpointHasAUrl`), filling
-  route parameters from the dev data (`src/Migrations/DevData`, fixed values), so a new GET endpoint gets a snapshot
-  without editing the test. The hard part is knowing which table a parameter refers to: by convention (the route
-  group's entity, e.g. `/tasks/{id}` → `TaskItem` → `dbo.Task` via the EF model, then the first row's key), by
-  endpoint metadata, or by querying the loaded database. Open questions: nested routes (`/users/{userId}/tasks/{id}`),
-  non-key parameters and query strings, and whether a small override dictionary stays for exceptions.
-  `EveryGetEndpointHasAUrl` becomes unnecessary unless overrides remain.
 - **VNet-integrate the shared Container Apps environments**: `vnet-learning-<region>` in `rg-learning-<region>`, a
   delegated subnet with an NSG, a workload-profiles environment with the Consumption profile; apps stay public. Free,
   but recreates the environment and its apps (quota: one per region).

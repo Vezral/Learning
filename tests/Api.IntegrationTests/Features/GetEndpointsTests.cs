@@ -1,10 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.IntegrationTests.Features;
 
@@ -12,53 +9,36 @@ namespace Api.IntegrationTests.Features;
 /// GET response or to the dev data is a conscious one.</summary>
 public class GetEndpointsTests(SeededApiFactory factory) : IClassFixture<SeededApiFactory>
 {
-    // Every GET endpoint as "<endpoints class>.<WithName>", with a URL that uses the dev data.
-    private static readonly Dictionary<string, string> _urls = new()
-    {
-        ["TaskEndpoints.ListTasks"] = "/tasks",
-        ["TaskEndpoints.GetTask"] = "/tasks/161b81a4-0dd9-7974-b948-01a1b600fced",
-    };
-
-    public static TheoryData<string, string> Urls
-    {
-        get
-        {
-            var data = new TheoryData<string, string>();
-            foreach (var (endpoint, url) in _urls)
-            {
-                data.Add(endpoint, url);
-            }
-
-            return data;
-        }
-    }
-
-    [Fact]
-    public void EveryGetEndpointHasAUrl()
-    {
-        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .Where(endpoint => endpoint.Metadata.GetMetadata<IHttpMethodMetadata>() is { } methods
-                && methods.HttpMethods.Contains("GET"));
-
-        endpoints.Select(Key).Order().ShouldBe(_urls.Keys.Order());
-    }
+    private const string SnapshotPrefix = $"{nameof(GetEndpointsTests)}.{nameof(GetMatchesSnapshot)}.";
+    private const string ApprovedSuffix = ".approved.json";
 
     [Theory]
-    [MemberData(nameof(Urls))]
-    public async Task GetMatchesSnapshot(string endpoint, string url)
+    [ClassData(typeof(GetEndpoints))]
+    public async Task GetMatchesSnapshot(GetEndpoint endpoint)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        var url = await DevDataUrl.CreateAsync(factory.Services, endpoint.Find(factory.Services), cancellationToken);
 
         var response = await factory.CreateClient().GetAsync(url, cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, url);
         var json = await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken);
         JsonSnapshot.Format(json)
-            .ShouldMatchApproved(builder => JsonSnapshot.Configure(builder.WithDiscriminator(endpoint)));
+            .ShouldMatchApproved(builder => JsonSnapshot.Configure(builder.WithDiscriminator(endpoint.Name)));
     }
 
-    // "<handler's class>.<WithName>", so two features can both name an endpoint "Get"; unnamed shows its display name.
-    private static string Key(Endpoint endpoint) =>
-        $"{endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Name}."
-        + (endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName ?? endpoint.DisplayName);
+    [Fact]
+    public void NoUnusedSnapshots()
+    {
+        var expected = GetEndpoint.All(factory.Services)
+            .Select(endpoint => $"{SnapshotPrefix}{GetEndpoint.From(endpoint).Name}{ApprovedSuffix}");
+
+        var approved = Directory
+            .GetFiles(Path.Combine(ThisDirectory(), "Snapshots"), $"{SnapshotPrefix}*{ApprovedSuffix}")
+            .Select(Path.GetFileName);
+
+        approved.Except(expected).ShouldBeEmpty();
+    }
+
+    private static string ThisDirectory([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }
