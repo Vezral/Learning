@@ -18,6 +18,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Schema\*.sql" />
     <EmbeddedResource Include="Permissions\*.sql" />
+    <EmbeddedResource Include="DevData\*.sql" />
   </ItemGroup>
 
 </Project>

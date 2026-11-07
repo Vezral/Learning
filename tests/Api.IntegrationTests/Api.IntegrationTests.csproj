@@ -17,9 +17,4 @@
     <Using Include="Api.IntegrationTests.Fixtures" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Copied to the output root, where SeededApiFactory reads it. -->
-    <None Include="Fixtures\Seed.sql" Link="Seed.sql" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

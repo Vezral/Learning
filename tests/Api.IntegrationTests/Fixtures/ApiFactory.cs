@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
+using Migrations;
 using Respawn;
 using Respawn.Graph;
 
@@ -10,7 +11,8 @@ namespace Api.IntegrationTests.Fixtures;
 public class ApiFactory(SqlServerFixture sql) : WebApplicationFactory<Program>, IAsyncLifetime
 {
     // Tables that ResetDatabaseAsync keeps: the DbUp journal, so the schema isn't migrated again.
-    private static readonly Table[] _tablesToKeep = [new("dbo", "SchemaVersions")];
+    private static readonly Table[] _tablesToKeep =
+        [.. DatabaseSchema.SystemTables.Select(name => name.Split('.')).Select(name => new Table(name[0], name[1]))];
 
     private Respawner? _respawner;
 

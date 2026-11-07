@@ -36,6 +36,8 @@ services:
     environment:
       <<: *database
       EnsureDatabase: "true"
+      # Loads src/Migrations/DevData into a new database only: `just docker-reset-db` for a fresh copy.
+      LoadDevData: "true"
     depends_on:
       sql:
         condition: service_healthy

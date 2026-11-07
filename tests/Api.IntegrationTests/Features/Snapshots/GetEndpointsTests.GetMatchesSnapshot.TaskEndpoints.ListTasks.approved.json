@@ -1,16 +1,30 @@
 [
     {
-        "id": "5f1c2d3e-4b5a-7c6d-8e9f-019b7cc71000",
-        "title": "Seeded task",
-        "description": "With a description",
-        "createdDate": "2026-01-01T00:00:00+00:00",
-        "updatedDate": "2026-01-01T00:00:00+00:00"
+        "id": "161b81a4-0dd9-7974-b948-01a1b600fced",
+        "title": "Try the Task API",
+        "description": "List, create, update and delete tasks at /tasks.",
+        "createdDate": "2026-11-07T12:34:40.5012236+00:00",
+        "updatedDate": "2026-11-07T12:34:40.5012236+00:00"
     },
     {
-        "id": "6a2b3c4d-5e6f-7a8b-9c0d-019b821b6c00",
-        "title": "Updated task",
+        "id": "3fc9ba14-4a92-794e-957c-01a1b600fdb4",
+        "title": "Write the README",
         "description": null,
-        "createdDate": "2026-01-02T00:00:00+00:00",
-        "updatedDate": "2026-01-03T12:30:00+00:00"
+        "createdDate": "2026-11-07T12:34:40.6920478+00:00",
+        "updatedDate": "2026-11-07T12:34:40.6920478+00:00"
+    },
+    {
+        "id": "a6b75587-b424-7b5b-b45a-01a1b600fe02",
+        "title": "Set up the CI pipeline",
+        "description": "Test, then build and push the images on every merge to main.",
+        "createdDate": "2026-11-07T12:34:40.7709229+00:00",
+        "updatedDate": "2026-11-07T12:34:40.8911665+00:00"
+    },
+    {
+        "id": "32ef75a7-abe7-7c12-8e06-01a1b600fe2b",
+        "title": "Plan the second region",
+        "description": "southeastasia, once the quota allows.",
+        "createdDate": "2026-11-07T12:34:40.8120044+00:00",
+        "updatedDate": "2026-11-07T12:34:40.8120044+00:00"
     }
 ]

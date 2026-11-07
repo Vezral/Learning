@@ -1,0 +1,5 @@
+-- Exported by `just db-export-dev-data`; export again rather than edit.
+INSERT INTO [dbo].[Task] ([Id], [Title], [Description], [CreatedDate], [UpdatedDate]) VALUES ('161b81a4-0dd9-7974-b948-01a1b600fced', N'Try the Task API', N'List, create, update and delete tasks at /tasks.', '2026-11-07T12:34:40.5012236+00:00', '2026-11-07T12:34:40.5012236+00:00');
+INSERT INTO [dbo].[Task] ([Id], [Title], [Description], [CreatedDate], [UpdatedDate]) VALUES ('3fc9ba14-4a92-794e-957c-01a1b600fdb4', N'Write the README', NULL, '2026-11-07T12:34:40.6920478+00:00', '2026-11-07T12:34:40.6920478+00:00');
+INSERT INTO [dbo].[Task] ([Id], [Title], [Description], [CreatedDate], [UpdatedDate]) VALUES ('a6b75587-b424-7b5b-b45a-01a1b600fe02', N'Set up the CI pipeline', N'Test, then build and push the images on every merge to main.', '2026-11-07T12:34:40.7709229+00:00', '2026-11-07T12:34:40.8911665+00:00');
+INSERT INTO [dbo].[Task] ([Id], [Title], [Description], [CreatedDate], [UpdatedDate]) VALUES ('32ef75a7-abe7-7c12-8e06-01a1b600fe2b', N'Plan the second region', N'southeastasia, once the quota allows.', '2026-11-07T12:34:40.8120044+00:00', '2026-11-07T12:34:40.8120044+00:00');

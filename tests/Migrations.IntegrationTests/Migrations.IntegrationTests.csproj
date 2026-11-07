@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.MsSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Migrations\Migrations.csproj" />
+  </ItemGroup>
+
+  <!-- The harness (Fixtures/) is used by every test. -->
+  <ItemGroup>
+    <Using Include="Migrations.IntegrationTests.Fixtures" />
+  </ItemGroup>
+
+</Project>

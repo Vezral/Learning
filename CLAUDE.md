@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Area details are path-scoped rules in `.claude/rules/` (`terraform.md`, `pipelines.md`, `csharp.md`, `api.md`,
-`migrations.md`), loaded when Claude works on matching files; put new area-specific instructions there, not here.
+`migrations.md`, `tests.md`, `readme.md`, `justfile.md`), loaded when Claude works on matching files; put new
+area-specific instructions there, not here.
 The runbook (every manual step, in order) is `infra/README.md`; running the app locally is in `README.md`.
 
 ## Goal
@@ -43,16 +44,17 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 
 ## Layout
 
-- `src/Api/` — ASP.NET Core (.NET 10) API, by feature. `src/Migrations/` — DbUp schema migrations (own image).
+- `src/Api/` — ASP.NET Core (.NET 10) API, by feature. `src/Migrations/` — DbUp schema migrations (own image) and
+  local dev data (`DevData/`).
   `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build.
-- `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` (real SQL Server via Testcontainers); one project
-  per kind and `src/` project. `global.json` pins the SDK (10.0.403, `latestFeature`; the pipeline installs it) and
-  selects Microsoft.Testing.Platform for `dotnet test`.
+- `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` and `Migrations.IntegrationTests` (real SQL Server
+  via Testcontainers); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403,
+  `latestFeature`; the pipeline installs it) and selects Microsoft.Testing.Platform for `dotnet test`.
 - `infra/bootstrap/` — state store + the Terraform identity's roles. `infra/` — shared platform (ACR, build
   identity, Container Apps environments). `infra/environments/<env>/` → `infra/modules/environment` →
   `modules/app-region`.
 - `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`; `templates/`; `vars/`.
-- `justfile` — local stack shortcuts (`docker-up`, `docker-down`, `docker-reset-db`, `docker-logs`).
+- `justfile` — local commands, grouped by what they act on (`docker-*`, `db-*`).
 - `compose.yaml` — local stack: SQL Server (`sql-data` volume, `sa` password from the gitignored `.env`), one-off
   `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` + *Containers: .NET Launch* debug the
   API container.

@@ -8,15 +8,15 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.IntegrationTests.Features;
 
-/// <summary>One approved snapshot per GET endpoint, against the fixed rows of Seed.sql, so any change to a GET
-/// response is a conscious one.</summary>
+/// <summary>One approved snapshot per GET endpoint, against the dev data (src/Migrations/DevData), so any change to a
+/// GET response or to the dev data is a conscious one.</summary>
 public class GetEndpointsTests(SeededApiFactory factory) : IClassFixture<SeededApiFactory>
 {
-    // Every GET endpoint as "<endpoints class>.<WithName>", with a URL that uses the rows in Seed.sql.
+    // Every GET endpoint as "<endpoints class>.<WithName>", with a URL that uses the dev data.
     private static readonly Dictionary<string, string> _urls = new()
     {
         ["TaskEndpoints.ListTasks"] = "/tasks",
-        ["TaskEndpoints.GetTask"] = "/tasks/5f1c2d3e-4b5a-7c6d-8e9f-019b7cc71000",
+        ["TaskEndpoints.GetTask"] = "/tasks/161b81a4-0dd9-7974-b948-01a1b600fced",
     };
 
     public static TheoryData<string, string> Urls

@@ -51,7 +51,7 @@ symbols, without `$` or `;`. To generate one in Git Bash:
 echo "Aa1-$(openssl rand -base64 24 | tr -d '+/=')"
 ```
 
-To change it later, run `just docker-reset-db` (deletes the local database).
+To change it later, run `just docker-reset-db`.
 
 ### Starting the stack
 
@@ -78,6 +78,23 @@ eval "$(just --completions bash)"
 
 Try it with `curl http://localhost:9000/tasks` or the requests in `src/Api/Api.http`.
 
+### Dev data
+
+A new local database gets the rows in `src/Migrations/DevData`; an existing one is left alone. To get the latest:
+
+```sh
+just docker-reset-db
+```
+
+A task that changes the schema (`src/Migrations/Schema`) also updates the dev data:
+
+1. On an up-to-date main, `just docker-reset-db`, then branch.
+2. Add the migration scripts and run `just docker-up`.
+3. Create the new data through the API (`src/Api/Api.http`, `curl`).
+4. `just db-export-dev-data`, then review the diff in `src/Migrations/DevData`.
+5. Run the tests: the GET endpoint snapshots now fail. Review each `.received.json` in
+   `tests/Api.IntegrationTests/Features/Snapshots` and approve it by copying it over its `.approved.json`.
+
 ### Debugging
 
 In VS Code, run **Containers: .NET Launch**. It starts the stack with a Debug build and attaches to the API container.
@@ -100,6 +117,7 @@ If VS Code tasks fail with `C:Users…docker.EXE: command not found`, set
 cs='Server=localhost,1433;Database=Learning;User Id=sa;Password=<password>;TrustServerCertificate=True'
 dotnet user-secrets --project src/Migrations set ConnectionStrings:Database "$cs"
 dotnet user-secrets --project src/Migrations set EnsureDatabase true
+dotnet user-secrets --project src/Migrations set LoadDevData true
 dotnet user-secrets --project src/Api set ConnectionStrings:Database "$cs"
 
 docker compose up -d --wait sql
