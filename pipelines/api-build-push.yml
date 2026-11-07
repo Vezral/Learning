@@ -1,7 +1,7 @@
 # Runs the tests, then builds the api image and its migrator (api-migrations) and pushes both to the shared ACR on
 # every update to main.
 # Build once: every environment and region deploys the same immutable <YYYYMMDD>.<n> tag, which is also the run's
-# name, so a release's migrations and app always come from the same commit.
+# name, so a release's migrations and app always come from the same commit. Each tag is locked in ACR once pushed.
 # The pipeline is set up by hand (infra/README.md); the sc-learning-build service connection is created by Terraform
 # (infra/devops.tf).
 
@@ -65,15 +65,29 @@ steps:
         # <repository>:<Dockerfile>, both built with the repo root as context.
         for image in api:src/Api/Dockerfile api-migrations:src/Migrations/Dockerfile; do
           repository=${image%%:*}
-          # Standard OCI labels: trace any image back to its commit and run with `docker inspect`.
-          docker build \
-            --file "${image#*:}" \
-            --tag "$server/$repository:$(tag)" \
-            --tag "$server/$repository:latest" \
-            --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
-            --label "org.opencontainers.image.source=$(Build.Repository.Uri)" \
-            --label "org.opencontainers.image.version=$(tag)" \
-            --label "org.opencontainers.image.created=$created" \
-            .
-          docker push --all-tags "$server/$repository"
+          # The tag exists: from this commit (a re-run), keep it; from another (the run counter restarted), fail.
+          if az acr repository show --name "$(acrName)" --image "$repository:$(tag)" --output none 2>/dev/null; then
+            revision=$(docker buildx imagetools inspect "$server/$repository:$(tag)" \
+              --format '{{ index .Image.Config.Labels "org.opencontainers.image.revision" }}')
+            if [ "$revision" != "$(Build.SourceVersion)" ]; then
+              echo "##vso[task.logissue type=error]$repository:$(tag) already exists from commit $revision (run counter restarted?). Queue runs until <n> passes the existing tags, or run tomorrow."
+              exit 1
+            fi
+            echo "$repository:$(tag) already pushed from this commit; locking it."
+          else
+            # Standard OCI labels: trace any image back to its commit and run with `docker inspect`.
+            docker build \
+              --file "${image#*:}" \
+              --tag "$server/$repository:$(tag)" \
+              --tag "$server/$repository:latest" \
+              --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
+              --label "org.opencontainers.image.source=$(Build.Repository.Uri)" \
+              --label "org.opencontainers.image.version=$(tag)" \
+              --label "org.opencontainers.image.created=$created" \
+              .
+            docker push --all-tags "$server/$repository"
+          fi
+          # Immutable: ACR refuses any later push or delete of this tag (latest stays writable).
+          az acr repository update --name "$(acrName)" --image "$repository:$(tag)" \
+            --write-enabled false --delete-enabled false --output none
         done

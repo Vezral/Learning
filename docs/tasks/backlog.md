@@ -37,7 +37,3 @@ here.
 - **SQL in eastus2** (`database_location`) if a support request lifts `ProvisioningDisabled`.
 - **azurerm instead of azapi for the free-offer database** once `azurerm_mssql_database` supports `useFreeLimit`
   (`removed`/`import`, not a recreate).
-
-## Deferred
-
-- A push step that fails if the tag already exists (the `.n` counter restarts if the pipeline is recreated).

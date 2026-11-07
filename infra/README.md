@@ -149,6 +149,7 @@ Check the result:
 ```sh
 az acr show --name <acr-name> --query "{sku:sku.name, location:location}" -o table   # Basic, eastus2
 az acr repository show-tags --name <acr-name> --repository api
+az acr repository show --name <acr-name> --image api:<tag> --query changeableAttributes   # writeEnabled: false
 ```
 
 ## 5. `api-deploy` pipeline (Azure DevOps, by hand)
