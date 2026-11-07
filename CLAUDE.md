@@ -44,6 +44,7 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 ## Layout
 
 - `src/Api/` — ASP.NET Core (.NET 10) API, by feature. `src/Migrations/` — DbUp schema migrations (own image).
+  `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build.
 - `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` (real SQL Server via Testcontainers); one project
   per kind and `src/` project. `global.json` pins the SDK (10.0.403, `latestFeature`; the pipeline installs it) and
   selects Microsoft.Testing.Platform for `dotnet test`.

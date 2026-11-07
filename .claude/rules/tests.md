@@ -24,7 +24,8 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
   every row in foreign key order, keeping the tables in `ApiFactory._tablesToKeep`, i.e. the DbUp journal; a new
   system table goes there). Then a test can assert exact results; it also removes the migrations' seed row
   (`0002_InsertFirstTask`).
-- **Assert only with Shouldly** (`value.ShouldBe(…)`, global `using Shouldly`), never xUnit's `Assert`.
+- **Assert only with Shouldly** (`value.ShouldBe(…)`, global `using Shouldly`), never xUnit's `Assert` (banned in
+  `tests/BannedSymbols.txt`: `RS0030`).
 - **One JSON snapshot per GET endpoint, in `GetEndpointsTests`**, so any change to a GET response is a conscious one.
   It runs against `SeededApiFactory`: a database reset with Respawn, then holding only the fixed rows of `Seed.sql`
   (fixed Ids and dates, so no scrubbing). Endpoints are keyed `<endpoints class>.<WithName>`

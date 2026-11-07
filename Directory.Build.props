@@ -19,4 +19,11 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- The repo's own rules (src/Analyzers) run in every project's build; not in the analyzers and their tests, which
+       reference it as a library. -->
+  <ItemGroup Condition="!$(MSBuildProjectName.StartsWith('Analyzers'))">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Analyzers/Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
 </Project>

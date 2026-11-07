@@ -23,15 +23,6 @@ here.
   `ApiFactory._tablesToKeep`). Seeds are inserted in foreign key order (Respawn already clears the database first);
   values stay fixed so the `GetEndpointsTests` snapshots don't change. Open questions: where the rows come from
   (generated sample values vs. a committed source database) and whether it runs on demand or in the test fixture.
-- **Roslyn analyzer project for the repo's own rules**, so rules that today live only in `.claude/rules/` fail the
-  build instead (`TreatWarningsAsErrors`). A `netstandard2.0` project (e.g. `src/Analyzers`, overriding the root
-  `TargetFramework`) referenced by every project as an analyzer (`OutputItemType="Analyzer"`,
-  `ReferenceOutputAssembly="false"`, from `Directory.Build.props`), with tests on `Microsoft.CodeAnalysis.Testing`.
-  Candidate rules:
-  - **No xUnit `Assert` in tests** (Shouldly only, `.claude/rules/tests.md`). Could be done first without a custom
-    analyzer: `Microsoft.CodeAnalysis.BannedApiAnalyzers` with `T:Xunit.Assert` in a `BannedSymbols.txt` under
-    `tests/`.
-  - **No default value for `CancellationToken` parameters** (`.claude/rules/csharp.md` says no analyzer covers it).
 - **VNet-integrate the shared Container Apps environments**: `vnet-learning-<region>` in `rg-learning-<region>`, a
   delegated subnet with an NSG, a workload-profiles environment with the Consumption profile; apps stay public. Free,
   but recreates the environment and its apps (quota: one per region).

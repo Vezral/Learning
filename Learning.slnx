@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/tests/">
+    <Project Path="tests/Analyzers.Tests/Analyzers.Tests.csproj" />
     <Project Path="tests/Api.IntegrationTests/Api.IntegrationTests.csproj" />
     <Project Path="tests/Api.Tests/Api.Tests.csproj" />
   </Folder>
+  <Project Path="src/Analyzers/Analyzers.csproj" />
   <Project Path="src/Api/Api.csproj" />
   <Project Path="src/Migrations/Migrations.csproj" />
 </Solution>

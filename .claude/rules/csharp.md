@@ -34,7 +34,21 @@ paths:
   of a `DbSet` property per entity, assembly scanning (Scrutor, `ApplyConfigurationsFromAssembly`) instead of
   listing types. Use a marker interface or base type to keep the generic scope narrow.
 - **No default value for `CancellationToken` parameters** (`CancellationToken cancellationToken = default`): every
-  caller passes one, so a forgotten token is a compile error rather than a request that can't be cancelled. No
-  analyzer covers this (CA2016 only flags a token that isn't passed on), so check it by hand. Interfaces over
-  framework methods (e.g. `IAppDbContext.SaveChangesAsync`) drop the default too; the framework method still
-  implements them.
+  caller passes one, so a forgotten token is a compile error rather than a request that can't be cancelled. Enforced
+  by `APP0001` (`src/Analyzers`). Interfaces over framework methods (e.g. `IAppDbContext.SaveChangesAsync`) drop the
+  default too; the framework method still implements them.
+
+## The repo's own analyzers (`src/Analyzers`)
+
+- **A rule that can be checked by code is an analyzer, not only a line here**: it fails the build like any warning.
+  Ban an API with `BannedSymbols.txt` (`Microsoft.CodeAnalysis.BannedApiAnalyzers`, `RS0030`; `tests/` has one)
+  before writing a custom analyzer.
+- `Directory.Build.props` adds `src/Analyzers` to every project as an analyzer, except projects named `Analyzers*`.
+  It targets `netstandard2.0` and references `Microsoft.CodeAnalysis.CSharp` 5.0.0: never newer than the oldest
+  compiler that loads it (the first .NET 10 SDK).
+- **A custom rule:** id `APP<NNNN>`, severity `Warning`, a folder per category (`Design/`), a row in
+  `AnalyzerReleases.Unshipped.md` (release tracking, `RS2008`), and tests in `tests/Analyzers.Tests` with
+  `CSharpAnalyzerTest` (`{|APP0001:…|}` marks the expected span).
+- The Dockerfiles copy `src/Analyzers/Analyzers.csproj` before `dotnet restore`.
+- **The IDE keeps the analyzer it loaded first:** after changing a rule, `dotnet build`, then *C#: Restart Language
+  Server* (VS Code). The command-line build is always current.

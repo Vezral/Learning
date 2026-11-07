@@ -5,6 +5,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["Directory.Build.props", "Directory.Packages.props", "./"]
+# Every project references the analyzers (Directory.Build.props).
+COPY ["src/Analyzers/Analyzers.csproj", "src/Analyzers/"]
 COPY ["src/Migrations/Migrations.csproj", "src/Migrations/"]
 RUN dotnet restore "./src/Migrations/Migrations.csproj"
 COPY . .
