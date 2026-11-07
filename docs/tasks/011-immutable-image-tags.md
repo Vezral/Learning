@@ -36,11 +36,14 @@ recreated), so a tag running in prod could change without the prod approval.
   `api-migrations`, `latest` still `true`.
 - Older tags (`api` 20261030.2 – 20261106.1, `api-migrations` 20261104.1 – 20261106.1) locked by hand; afterwards
   only `latest` is unlocked in either repository.
+- Tested by hand: **Rerun stage** on `20261107.1` logged "already pushed from this commit; locking it" for both images
+  and rebuilt nothing. A second pipeline on the same YAML (counter from `.1`) built `20261107.2`; its next run,
+  `20261107.3`, against an `api:20261107.3` imported from `20261106.1` (commit `4847e79`), failed with "already
+  exists from commit 4847e79…" before building, leaving that tag unchanged and pushing no `api-migrations:20261107.3`.
+  The test tag was removed with `az acr repository untag` (the manifest is shared with the locked `20261106.1`).
 
 ## Notes
 
 - `az acr repository show --image <repo>:<tag>` exits non-zero when the tag doesn't exist; that's the existence check.
 - `--write-enabled false` alone already blocks deletes; `--delete-enabled false` makes the lock explicit. A future
   cleanup (`acr purge`) skips locked tags unless given `--include-locked`.
-- Not exercised: the duplicate-tag failure and the same-commit re-run path (they need a recreated pipeline or a
-  re-run).
