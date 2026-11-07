@@ -34,11 +34,11 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
   dev-data export changes these snapshots: review and approve them in the same pull request. Endpoints are keyed
   `<endpoints class>.<WithName>` (`TaskEndpoints.GetTask`), so names only need to be unique per feature.
   **A new GET endpoint needs no test edit**: `GetEndpoints` (`Fixtures/GetEndpoint.cs`, `IXunitSerializable` rows)
-  finds every GET endpoint at discovery, without a database; `DevDataUrl` fills its route parameters at run time from
-  the first row (by primary key) of the entity its 200 response returns (`Ok<TaskItem>`, or `Ok<List<TaskItem>>`),
-  each parameter from the entity property of the same name, case-insensitive (`{id}` → `Id`, `{userId}` →
-  `UserId`). So: return `TypedResults`, give the endpoint a `WithName`, and name route parameters after the
-  returned entity's properties; otherwise the test fails saying which parameter it can't fill. No query strings yet.
+  finds every GET endpoint at discovery, without a database; `TestUrl` builds its URL from values declared on the
+  endpoint (`src/Api/Common`): `[TestRouteValue("id", "<dev data Id>")]` / `[TestQueryValue(…)]` on a handler
+  method. Every route parameter needs a value, and a route value must name a route parameter; otherwise the test
+  fails naming it.
+  Route values are dev-data keys: a dev-data export that changes them changes the attributes too.
   `NoUnusedSnapshots` fails on an approved file whose endpoint no longer exists (renamed or removed): delete it.
   Approved files are committed in `Snapshots/` (`GetEndpointsTests.GetMatchesSnapshot.<Class>.<Name>.approved.json`).
   A failing snapshot writes `.received.json` (gitignored): review it, then approve by copying it over the

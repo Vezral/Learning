@@ -13,6 +13,8 @@ ASP.NET Core (.NET 10) minimal API. `Dockerfile` builds with the repo root as co
   The namespace matches the folder (`Api.Features.Tasks`, enforced). A new feature edits no shared file:
   - Endpoints: a class implementing `IEndpoints` (`Common/`); `app.MapEndpoints()` maps every one. Link to other
     endpoints by route name (`TypedResults.CreatedAtRoute(…, "GetTask", …)`), not a hand-built path.
+    **Every handler is a method of that class, never a lambda** (`tasks.MapGet("/{id:guid}", Get)`): it can take
+    attributes, such as the test values below.
   - Entities implement `IEntity` (`Guid Id`), plus `IAuditable` for `CreatedDate`/`UpdatedDate`. **EF Core sets
     all three; endpoints never do** (private setters): value generators on add (`SqlServerGuidValueGenerator`,
     `AuditDateValueGenerator`, one timestamp for both dates), and `UpdatedDateInterceptor` on entities in the
@@ -26,6 +28,8 @@ ASP.NET Core (.NET 10) minimal API. `Dockerfile` builds with the repo root as co
 - HTTP only behind the Container Apps ingress: no HTTPS redirection; forwarded headers (`X-Forwarded-Proto`) make
   generated URLs `https`.
 - `Common/` — shared helpers, e.g. `SqlServerGuid` (IDs in SQL Server's `UNIQUEIDENTIFIER` sort order).
+- **A GET endpoint with route or query parameters declares its test values**: `[TestRouteValue]` /
+  `[TestQueryValue]` on the handler method. Metadata only, used by `GetEndpointsTests` (`.claude/rules/tests.md`).
 - DI: a Scrutor scan in `Program.cs` registers every class under its matching interface (`Foo` as `IFoo`, scoped).
   Endpoints take `IAppDbContext`, not `AppDbContext`.
 - Connection string `ConnectionStrings:Database`: the `sa` login locally (Compose environment variable, or user

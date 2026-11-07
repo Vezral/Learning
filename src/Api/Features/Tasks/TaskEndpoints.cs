@@ -28,6 +28,7 @@ public class TaskEndpoints : IEndpoints
     private static async Task<Ok<List<TaskItem>>> List(IAppDbContext db, CancellationToken cancellationToken) =>
         TypedResults.Ok(await db.Set<TaskItem>().AsNoTracking().OrderBy(t => t.Id).ToListAsync(cancellationToken));
 
+    [TestRouteValue("id", "161b81a4-0dd9-7974-b948-01a1b600fced")]
     private static async Task<Results<Ok<TaskItem>, NotFound>> Get(
         Guid id, IAppDbContext db, CancellationToken cancellationToken) =>
         await db.Set<TaskItem>().FindAsync([id], cancellationToken) is { } task

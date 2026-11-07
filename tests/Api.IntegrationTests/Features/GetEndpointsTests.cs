@@ -17,7 +17,7 @@ public class GetEndpointsTests(SeededApiFactory factory) : IClassFixture<SeededA
     public async Task GetMatchesSnapshot(GetEndpoint endpoint)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var url = await DevDataUrl.CreateAsync(factory.Services, endpoint.Find(factory.Services), cancellationToken);
+        var url = TestUrl.Create(factory.Services, endpoint.Find(factory.Services));
 
         var response = await factory.CreateClient().GetAsync(url, cancellationToken);
 
