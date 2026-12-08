@@ -11,6 +11,9 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
 
 - **One test project per kind and project**, mirroring the project's folders and namespaces:
   `tests/<Project>.Tests` (unit; no Docker, no database) and `tests/<Project>.IntegrationTests`.
+- **A harness shared by several test projects goes in a support library `tests/Testing.<Area>`** (e.g.
+  `Testing.SqlServer`), never copied: `tests/Directory.Build.props` makes `Testing.*` a plain library (not a test
+  project) with `xunit.v3.extensibility.core` instead of `xunit.v3`. Projects using one add a global `<Using>`.
 - **Tests never sit beside helpers; nothing at a project's root but the csproj** (and `xunit.runner.json`, which xUnit
   reads from the output folder). Tests of one feature or class go in the folder mirroring `src/` (`Features/Tasks/`);
   tests across every endpoint at the root of `Features/` (`GetEndpointsTests`), since every endpoint lives in a
@@ -18,9 +21,11 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
   imported everywhere by a global `<Using>`.
   Non-fixture helpers, once there are several, go in `Support/`.
 - **Integration tests use a real SQL Server**, never EF's InMemory provider (it can't catch drift between the EF model
-  and `Migrations/Schema`). One container per test run (`SqlServerFixture`, an assembly fixture; the `compose.yaml`
-  image); **each test class gets its own database** with the production schema (`SchemaMigrator`): take
-  `ApiFactory` as a class fixture (`IClassFixture<ApiFactory>`). For an empty database per test, implement
+  and `Migrations/Schema`). One container per test run (`SqlServerFixture` in `Testing.SqlServer`, the only place
+  with the `compose.yaml` image; each project registers it as an assembly fixture in `Fixtures/AssemblyFixtures.cs`);
+  **each test class gets its own database**: `CreateMigratedDatabase()` (production schema, `SchemaMigrator`), or
+  `CreateEmptyDatabase()` for tests of the migrations themselves. In Api tests, take `ApiFactory` as a class fixture
+  (`IClassFixture<ApiFactory>`). For an empty database per test, implement
   `IAsyncLifetime` on the test class and call `factory.ResetDatabaseAsync()` in `InitializeAsync` (Respawn: deletes
   every row in foreign key order, keeping `DatabaseSchema.SystemTables`, i.e. the DbUp journal; a new
   system table goes in `DatabaseSchema.SystemTables`, in Migrations). Then a test can assert exact results.

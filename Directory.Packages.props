@@ -39,6 +39,8 @@
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="Testcontainers.MsSql" Version="4.16.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <!-- Same version as xunit.v3: the test support libraries (tests/Testing.*). -->
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.2" />
   </ItemGroup>
 
   <ItemGroup Label="Security pins (transitive)">

@@ -5,7 +5,7 @@ public class SchemaMigratorTests(SqlServerFixture sql)
     [Fact]
     public void IsNewOnlyBeforeTheFirstUpgrade()
     {
-        var connectionString = sql.CreateDatabase();
+        var connectionString = sql.CreateEmptyDatabase();
 
         var before = SchemaMigrator.IsNew(connectionString);
         SchemaMigrator.Upgrade(connectionString).Successful.ShouldBeTrue();

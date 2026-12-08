@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.MsSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- CreateMigratedDatabase applies the production schema, from the DbUp scripts. -->
+    <ProjectReference Include="..\..\src\Migrations\Migrations.csproj" />
+  </ItemGroup>
+
+</Project>

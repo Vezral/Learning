@@ -4,6 +4,7 @@
     <Project Path="tests/Api.IntegrationTests/Api.IntegrationTests.csproj" />
     <Project Path="tests/Api.Tests/Api.Tests.csproj" />
     <Project Path="tests/Migrations.IntegrationTests/Migrations.IntegrationTests.csproj" />
+    <Project Path="tests/Testing.SqlServer/Testing.SqlServer.csproj" />
   </Folder>
   <Project Path="src/Analyzers/Analyzers.csproj" />
   <Project Path="src/Api/Api.csproj" />

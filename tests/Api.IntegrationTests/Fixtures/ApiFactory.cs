@@ -20,7 +20,7 @@ public class ApiFactory(SqlServerFixture sql) : WebApplicationFactory<Program>, 
 
     public virtual ValueTask InitializeAsync()
     {
-        ConnectionString = sql.CreateDatabase($"Learning_{Guid.NewGuid():N}");
+        ConnectionString = sql.CreateMigratedDatabase();
         return ValueTask.CompletedTask;
     }
 

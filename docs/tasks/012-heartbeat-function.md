@@ -36,8 +36,16 @@ UTC+08:00 (01:00 UTC).
   delegation), the environment module looks the groups up, `environments/<env>/removed.tf`; docs.
   - [x] Bootstrap applied locally (imports + delegations), then the `import` block removed.
   - [ ] `terraform-infra`: dev and prod plans show the groups removed from state, nothing destroyed.
-- [ ] Commit 2, generic permissions: `Permissions/NNNN_<Key>User.sql` with `Identities:<Key>:Name/ClientId`.
-- [ ] Commit 3, shared SQL Server test fixture (`tests/Testing.SqlServer`).
+- [x] Commit 2, generic permissions: `Permissions/NNNN_<Key>User.sql` with `Identities:<Key>:Name/ClientId`
+  (`DatabaseUsers`). Checked locally: without settings it skips `0001_AppUser.sql`; with a fake `App` identity it
+  runs that script with the values substituted (box SQL Server then rejects `TYPE = E`, as expected).
+- [x] Commit 3, shared SQL Server test fixture (`tests/Testing.SqlServer`); all 29 tests pass locally.
+- [ ] Push commits 1–3 together:
+  - [ ] `terraform-infra`: dev and prod show the regional groups removed from state (no destroy) and the migration
+    job's `AppIdentity__*` → `Identities__App__*`.
+  - [ ] `api-build-push`: tests pass.
+  - [ ] `api-deploy`: the migrate log runs `0001_AppUser.sql` for `App` (re-run if it ran before the dev apply and
+    skipped it); `/tasks` smoke test passes.
 - [ ] Commit 4, heartbeat: table and user, `src/Heartbeat` (hands-on), tests, `heartbeat.tf`, pipeline, local setup,
   docs.
 

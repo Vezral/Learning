@@ -10,7 +10,7 @@ public class DevDataTests(SqlServerFixture sql)
     public async Task ExportOfLoadedDataMatchesTheFiles()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var connectionString = sql.CreateDatabase();
+        var connectionString = sql.CreateEmptyDatabase();
         SchemaMigrator.Upgrade(connectionString).Successful.ShouldBeTrue();
         var exported = Path.Combine(Path.GetTempPath(), $"DevData_{Guid.NewGuid():N}");
 

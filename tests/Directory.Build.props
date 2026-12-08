@@ -5,14 +5,21 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <PropertyGroup>
-    <!-- xUnit v3 test projects are executables, run by Microsoft.Testing.Platform (global.json). -->
-    <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- Testing.* are support libraries shared by test projects (e.g. Testing.SqlServer), not test projects. -->
+    <IsTestSupportLibrary>$(MSBuildProjectName.StartsWith('Testing.'))</IsTestSupportLibrary>
+  </PropertyGroup>
+
+  <!-- xUnit v3 test projects are executables, run by Microsoft.Testing.Platform (global.json). -->
+  <PropertyGroup Condition="'$(IsTestSupportLibrary)' != 'true'">
+    <OutputType>Exe</OutputType>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.v3" Condition="'$(IsTestSupportLibrary)' != 'true'" />
+    <!-- xUnit's types (fixtures, TestContext) without the runner, which only an executable may reference. -->
+    <PackageReference Include="xunit.v3.extensibility.core" Condition="'$(IsTestSupportLibrary)' == 'true'" />
     <PackageReference Include="Shouldly" />
     <Using Include="Xunit" />
     <Using Include="Shouldly" />

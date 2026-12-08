@@ -1,16 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="Testcontainers.MsSql" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\src\Migrations\Migrations.csproj" />
+    <ProjectReference Include="..\Testing.SqlServer\Testing.SqlServer.csproj" />
   </ItemGroup>
 
-  <!-- The harness (Fixtures/) is used by every test. -->
+  <!-- The shared harness is used by every test. -->
   <ItemGroup>
-    <Using Include="Migrations.IntegrationTests.Fixtures" />
+    <Using Include="Testing.SqlServer" />
   </ItemGroup>
 
 </Project>

@@ -6,8 +6,8 @@ here.
 ## Next
 
 - **Pin image versions instead of floating tags, with automated update checks.** Floating today:
-  `mssql/server:2022-latest` (`compose.yaml` and both `tests/*.IntegrationTests/Fixtures/SqlServerFixture.cs`, keep all
-  on the same pin), the .NET images in both Dockerfiles (`sdk:10.0` → `sdk:10.0.403` to match `global.json`,
+  `mssql/server:2022-latest` (`compose.yaml` and `tests/Testing.SqlServer/SqlServerFixture.cs`, keep both on the same
+  pin), the .NET images in both Dockerfiles (`sdk:10.0` → `sdk:10.0.403` to match `global.json`,
   `aspnet:10.0`, `runtime:10.0`), the migration job's placeholder `k8se/quickstart-jobs:latest`
   (`modules/environment/database.tf`) and `vmImage: ubuntu-latest` in the pipelines. Not `api:latest` in
   `modules/app-region` (the deliberate first revision). Already pinned: NuGet (`Directory.Packages.props`), the SDK

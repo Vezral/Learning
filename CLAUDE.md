@@ -49,7 +49,7 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
   local dev data (`DevData/`).
   `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build.
 - `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` and `Migrations.IntegrationTests` (real SQL Server
-  via Testcontainers); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403,
+  via Testcontainers, shared fixture in the `Testing.SqlServer` library); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403,
   `latestFeature`; the pipeline installs it) and selects Microsoft.Testing.Platform for `dotnet test`.
 - `infra/bootstrap/` — state store, the Terraform identity's roles, and the vended `rg-learning-<env>-<region>` groups
   (resource-group vending: the platform layer of a one-subscription setup). `infra/` — shared platform (ACR, build
