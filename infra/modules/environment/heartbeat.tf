@@ -81,40 +81,13 @@ resource "azurerm_service_plan" "heartbeat" {
   sku_name            = "FC1"
 }
 
-resource "azurerm_function_app_flex_consumption" "heartbeat" {
-  name                = "func-${var.prefix}-heartbeat-${var.env}-${local.heartbeat_short}"
-  resource_group_name = local.heartbeat_resource_group.name
-  location            = local.heartbeat_resource_group.location
-  service_plan_id     = azurerm_service_plan.heartbeat.id
-
-  runtime_name           = "dotnet-isolated"
-  runtime_version        = "10.0"
-  instance_memory_in_mb  = 512
-  maximum_instance_count = 1
-  https_only             = true
-
-  storage_container_type            = "blobContainer"
-  storage_container_endpoint        = "${azurerm_storage_account.heartbeat.primary_blob_endpoint}${azurerm_storage_container.heartbeat_package.name}"
-  storage_authentication_type       = "UserAssignedIdentity"
-  storage_user_assigned_identity_id = azurerm_user_assigned_identity.heartbeat.id
-
-  # Deployments sign in with Entra ID (sc-<prefix>-deploy-<env>), never a publishing password.
-  webdeploy_publish_basic_authentication_enabled = false
-
-  identity {
-    type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.heartbeat.id]
-  }
-
-  site_config {
-    application_insights_connection_string = azurerm_application_insights.heartbeat.connection_string
-  }
-
+locals {
   # No secrets: each client ID picks the managed identity that signs in.
-  app_settings = {
+  heartbeat_app_settings = {
     AzureWebJobsStorage__accountName          = azurerm_storage_account.heartbeat.name
     AzureWebJobsStorage__credential           = "managedidentity"
     AzureWebJobsStorage__clientId             = azurerm_user_assigned_identity.heartbeat.client_id
+    APPLICATIONINSIGHTS_CONNECTION_STRING     = azurerm_application_insights.heartbeat.connection_string
     APPLICATIONINSIGHTS_AUTHENTICATION_STRING = "Authorization=AAD;ClientId=${azurerm_user_assigned_identity.heartbeat.client_id}"
     # The worker's Azure Monitor exporter (Program.cs) signs in with this identity.
     AZURE_CLIENT_ID             = azurerm_user_assigned_identity.heartbeat.client_id
@@ -122,14 +95,77 @@ resource "azurerm_function_app_flex_consumption" "heartbeat" {
     # 01:00 UTC = 09:00 UTC+08:00. Always UTC: Linux plans ignore WEBSITE_TIME_ZONE.
     HeartbeatSchedule = "0 0 1 * * *"
   }
+}
+
+# azapi, not azurerm_function_app_flex_consumption: azurerm (4.81, still in 5.x) always adds an AzureWebJobsStorage
+# connection string with an empty key, which the host prefers over the identity settings, so it can't reach storage.
+# The app settings below are the complete list.
+resource "azapi_resource" "heartbeat" {
+  type      = "Microsoft.Web/sites@2024-04-01"
+  name      = "func-${var.prefix}-heartbeat-${var.env}-${local.heartbeat_short}"
+  parent_id = local.heartbeat_resource_group.id
+  location  = local.heartbeat_resource_group.location
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.heartbeat.id]
+  }
+
+  body = {
+    kind = "functionapp,linux"
+    properties = {
+      serverFarmId = azurerm_service_plan.heartbeat.id
+      httpsOnly    = true
+      functionAppConfig = {
+        # Flex Consumption runs the zip a deployment uploads here, read with the app's identity.
+        deployment = {
+          storage = {
+            type  = "blobContainer"
+            value = "${azurerm_storage_account.heartbeat.primary_blob_endpoint}${azurerm_storage_container.heartbeat_package.name}"
+            authentication = {
+              type                           = "UserAssignedIdentity"
+              userAssignedIdentityResourceId = azurerm_user_assigned_identity.heartbeat.id
+            }
+          }
+        }
+        runtime = {
+          name    = "dotnet-isolated"
+          version = "10.0"
+        }
+        scaleAndConcurrency = {
+          instanceMemoryMB     = 512
+          maximumInstanceCount = 1
+        }
+      }
+      siteConfig = {
+        minTlsVersion = "1.2"
+        appSettings   = [for name, value in local.heartbeat_app_settings : { name = name, value = value }]
+      }
+    }
+  }
 
   # The host can't start without its storage.
   depends_on = [azurerm_role_assignment.heartbeat_storage]
 }
 
+# Deployments sign in with Entra ID (sc-<prefix>-deploy-<env>), never a publishing password.
+resource "azapi_update_resource" "heartbeat_basic_auth" {
+  for_each = toset(["scm", "ftp"])
+
+  type      = "Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01"
+  name      = each.value
+  parent_id = azapi_resource.heartbeat.id
+
+  body = {
+    properties = {
+      allow = false
+    }
+  }
+}
+
 # heartbeat-build-deploy uploads the package as this environment's deploy identity: on this app only.
 resource "azurerm_role_assignment" "deploy_heartbeat" {
-  scope                = azurerm_function_app_flex_consumption.heartbeat.id
+  scope                = azapi_resource.heartbeat.id
   role_definition_name = "Website Contributor"
   principal_id         = azurerm_user_assigned_identity.deploy.principal_id
 }

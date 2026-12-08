@@ -74,6 +74,12 @@ UTC+08:00 (01:00 UTC).
   - [ ] `api-build-push` → `api-deploy`: migrate log runs `0002_CreateHeartbeatTable.sql` and
     `0002_HeartbeatUser.sql` for `Heartbeat` (re-run if it ran before the dev apply).
   - [ ] Register `heartbeat-build-deploy` (`infra/README.md` step 6); deploy dev, then prod.
+    - [x] First dev deploy: the zip was accepted and `WriteHeartbeat` listed, but `config-zip` failed with "Failed
+      to fetch host key". `azurerm_function_app_flex_consumption` had added `AzureWebJobsStorage` (a connection string
+      with an empty key); the host prefers it over the identity settings, so it couldn't reach host storage (keys,
+      timer lock). Moved the app to `azapi_resource` with the complete app settings, adopted in place
+      (`import` + `removed` in `environments/<env>/removed.tf`).
+    - [ ] Push; `terraform-infra` dev then prod; remove the `import`/`removed` blocks; re-run the deploy.
   - [ ] Run once from the portal: a row in the database, traces in Application Insights.
   - [ ] Next day: a 01:00 UTC row without a manual run.
 

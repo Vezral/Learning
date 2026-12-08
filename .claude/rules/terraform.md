@@ -77,6 +77,11 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   `removed`/`import`, not a recreate. The database is serverless: it pauses when idle (resuming takes up to a
   minute; the migrator, EF Core retries and the smoke test wait for it) and pauses until next month once the free
   limit is used, instead of billing. Moving it to another region recreates it empty.
+- **Flex Consumption function apps are `azapi_resource` (`Microsoft.Web/sites`), not
+  `azurerm_function_app_flex_consumption`**: azurerm (4.81, unchanged in 5.x) always writes an `AzureWebJobsStorage`
+  connection string (empty key with identity auth), which the host prefers over `AzureWebJobsStorage__*`, so host
+  storage, keys and timers fail. With azapi, `siteConfig.appSettings` is the complete list; basic publishing auth is
+  off through `azapi_update_resource` on `basicPublishingCredentialsPolicies`.
 - **The SQL firewall allows Azure services** (Container Apps have no fixed outbound IPs) until a private endpoint
   replaces it (`docs/tasks/backlog.md`).
 - **SQL servers can't be created in eastus2** on this subscription (`ProvisioningDisabled`; also eastus,

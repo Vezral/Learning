@@ -24,9 +24,9 @@ output "migration_job_name" {
 }
 
 output "heartbeat_function_app_name" {
-  value = azurerm_function_app_flex_consumption.heartbeat.name
+  value = azapi_resource.heartbeat.name
 }
 
 output "heartbeat_resource_group_name" {
-  value = azurerm_function_app_flex_consumption.heartbeat.resource_group_name
+  value = local.heartbeat_resource_group.name
 }
