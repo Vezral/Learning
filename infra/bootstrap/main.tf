@@ -1,5 +1,6 @@
 # Remote state store for every Terraform stack in this repo. The Terraform identity's permissions are in
-# terraform-identity.tf; all other resource groups and role assignments belong to the infra stack.
+# terraform-identity.tf, the environments' vended resource groups in environments.tf; all other resource groups and
+# role assignments belong to the infra and environment stacks.
 
 resource "random_string" "suffix" {
   length  = 6

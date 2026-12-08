@@ -2,7 +2,7 @@
 
 | Stack | Contains | State container / key | Applied by |
 | --- | --- | --- | --- |
-| `bootstrap/` | State storage account, the Terraform identity's Azure roles | `tfstate-bootstrap` / `bootstrap.tfstate` | You, **locally** |
+| `bootstrap/` | State storage account, the Terraform identity's Azure roles, the environments' regional resource groups (vended) | `tfstate-bootstrap` / `bootstrap.tfstate` | You, **locally** |
 | `.` | Shared platform: ACR, build identity, Container Apps environment per region | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
 | `environments/dev/`, `environments/prod/` | One environment: identities, Container Apps, Azure SQL, migration job | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
@@ -220,6 +220,9 @@ terraform init -backend-config=../backend.hcl
 terraform plan
 terraform apply
 ```
+
+**A new environment or app region:** add it to `environments` / `app_locations` in `bootstrap/variables.tf` and apply
+bootstrap **before** the `terraform-infra` run that uses it.
 
 ## Break-glass for infra (local run)
 

@@ -39,11 +39,11 @@ resource "azurerm_resource_group" "global" {
   location = var.primary_location
 }
 
-resource "azurerm_resource_group" "this" {
+# Vended by infra/bootstrap (environments.tf), which also lets the Terraform identity grant storage data roles in them.
+data "azurerm_resource_group" "this" {
   for_each = toset(var.locations)
 
-  name     = "rg-${var.prefix}-${var.env}-${each.value}"
-  location = each.value
+  name = "rg-${var.prefix}-${var.env}-${each.value}"
 }
 
 # Identity every regional app of this environment runs as and pulls images with.
@@ -61,7 +61,7 @@ resource "azurerm_role_assignment" "app_acr_pull" {
 
 module "app" {
   source   = "../app-region"
-  for_each = azurerm_resource_group.this
+  for_each = data.azurerm_resource_group.this
 
   prefix                    = var.prefix
   env                       = var.env
@@ -97,7 +97,7 @@ resource "azurerm_federated_identity_credential" "deploy" {
 }
 
 resource "azurerm_role_assignment" "deploy_container_apps" {
-  for_each = azurerm_resource_group.this
+  for_each = data.azurerm_resource_group.this
 
   scope                = each.value.id
   role_definition_name = "Container Apps Contributor"

@@ -10,9 +10,11 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
 ## Stacks
 
 - `bootstrap/` — state store (storage account; `tfstate` container for the pipeline-applied stacks, the only one the
-  Terraform identity can reach; `tfstate-bootstrap` for its own state, admin group only) and the Terraform identity's
-  Azure roles (`terraform-identity.tf`: state access, RBAC Administrator with the deny-list). Nothing else: every
-  other resource group and role assignment is in `infra` or an environment stack.
+  Terraform identity can reach; `tfstate-bootstrap` for its own state, admin group only), the Terraform identity's
+  Azure roles (`terraform-identity.tf`: state access, RBAC Administrator with the deny-list) and **resource-group
+  vending** (`environments.tf`): `rg-learning-<env>-<region>` for every `environments` × `app_locations`, each with a
+  second RBAC Administrator assignment for the Terraform identity that allows only `vended_roles` (Storage Blob Data
+  Owner) there. Nothing else: every other resource group and role assignment is in `infra` or an environment stack.
   - **Always applied locally** by a member of the admin group, never by a pipeline: it holds the Terraform identity's
     own access, so that identity must not apply it.
 - `.` (`infra`) — shared platform: `rg-learning` (Basic ACR, build identity + federated credential + role assignments
@@ -20,7 +22,8 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   environment `cae-learning-<eus2|sea>` and its Log Analytics workspace (`container-apps.tf`).
 - `environments/dev/`, `environments/prod/` — thin root stacks (own backend key, providers) calling
   `modules/environment` with `env = "<env>"`; they differ only in those two values.
-- `modules/environment/` — global `rg-learning-<env>` (identities) and one RG per region; app identity (`AcrPull`);
+- `modules/environment/` — global `rg-learning-<env>` (identities); the regional RGs are looked up (`data`, vended by
+  bootstrap; `environments/<env>/removed.tf` forgot the ones it created before); app identity (`AcrPull`);
   deploy identity + federated credential + role assignments + `sc-learning-deploy-<env>`; `app-region` per region.
   `database.tf`: in `database_location` (centralus, own `rg-learning-<env>-centralus` when no app runs there) the SQL
   server `sql-learning-<env>-cus-<suffix>` (Entra admin = migrate identity) and free-offer database
@@ -37,13 +40,15 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
 
 - **Multi-region by design:** regional resources `for_each` over a list of regions (`app_locations` in
   `variables.tf`, `locations` in `modules/environment`), even while it holds only eastus2. Adding a region means
-  extending lists (plus the regions in `pipelines/api-deploy.yml`), not restructuring.
+  extending lists (plus `app_locations` in `bootstrap/variables.tf` and the regions in `pipelines/api-deploy.yml`),
+  not restructuring.
 - **Never put a global resource in a regional resource group** (`…-<region>`); global ones go in `rg-learning`,
   `rg-learning-<env>` or `rg-learning-tfstate`, all in eastus2.
 - **The Terraform identity may grant any role except `denied_roles`** (`bootstrap/terraform-identity.tf`: privileged
   admin roles and storage roles that reach the state store). Other roles need no bootstrap change. Before granting a
   role that can read secrets or keys, check whether it reaches the state store; if so, add it to the list (bootstrap,
-  applied locally).
+  applied locally). **Exception:** `vended_roles` (`bootstrap/environments.tf`) may be granted inside a vended
+  `rg-learning-<env>-<region>`; a resource needing one goes in that group, never in a group the environment creates.
 - **Restricted identities get their service connection from Terraform** (`azuredevops` provider): the connection's
   issuer/subject feed the federated credential in the same apply. The Terraform identity is only an *Endpoint
   Creator* in Azure DevOps; pipeline permissions are granted by hand (*Permit* on first run).
@@ -74,6 +79,9 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   Jobs Contributor* on the migration job and *Managed Identity Operator* on the migrate identity; plus Container Apps
   Contributor on the shared environment for its join check.
 - **An Entra admin or database user for a managed identity uses its client ID**, not its object ID.
+- **A new environment or app region needs a local bootstrap apply first**: add it to `environments` /
+  `app_locations` in `bootstrap/variables.tf` (the environment stack only looks its regional groups up). The
+  database's own group (`rg-learning-<env>-centralus`, no app there) stays in the environment stack.
 - **Container App names are at most 32 characters**: short region codes (`local.location_short` in
   `modules/environment`); a new region needs a code.
 - **The apps' first revision pulls `api:latest`** and **the migration job starts from a public placeholder image**:

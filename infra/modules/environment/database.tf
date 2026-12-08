@@ -7,9 +7,11 @@ locals {
 
   # The database's regional resource group: the app's in that region, or its own if no app runs there (centralus
   # today: eastus2 can't host Azure SQL on this subscription).
+  # Name and location only: a resource and a data source don't share one object type.
   database_resource_group = one(concat(
-    azurerm_resource_group.database,
-    [for location, rg in azurerm_resource_group.this : rg if location == var.database_location],
+    [for rg in azurerm_resource_group.database : { name = rg.name, location = rg.location }],
+    [for location, rg in data.azurerm_resource_group.this : { name = rg.name, location = rg.location }
+    if location == var.database_location],
   ))
 
   # Container Apps jobs run in a Container Apps environment, so in an app region.
@@ -113,8 +115,8 @@ resource "azurerm_role_assignment" "migrate_acr_pull" {
 # Name ≤ 32 characters, hence the short region code. Must match the `migration` region in pipelines/api-deploy.yml.
 resource "azurerm_container_app_job" "migrate" {
   name                         = "caj-${var.prefix}-migrate-${var.env}-${local.migration_short}"
-  resource_group_name          = azurerm_resource_group.this[local.migration_location].name
-  location                     = azurerm_resource_group.this[local.migration_location].location
+  resource_group_name          = data.azurerm_resource_group.this[local.migration_location].name
+  location                     = data.azurerm_resource_group.this[local.migration_location].location
   container_app_environment_id = data.azurerm_container_app_environment.shared[local.migration_location].id
   replica_timeout_in_seconds   = 600
   # The migrator already waits for a paused database; a failed script must not be retried blindly.

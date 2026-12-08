@@ -10,6 +10,18 @@ variable "prefix" {
   default     = "learning"
 }
 
+variable "environments" {
+  description = "Environments with a stack in ../environments/<env>; each gets a vended resource group per app region."
+  type        = list(string)
+  default     = ["dev", "prod"]
+}
+
+variable "app_locations" {
+  description = "Regions the environments' apps run in. Must match locations in ../modules/environment."
+  type        = list(string)
+  default     = ["eastus2"]
+}
+
 variable "admin_group_object_id" {
   description = "Object ID of the Entra admin group (created click-ops) whose members may run Terraform locally (state read/write)."
   type        = string

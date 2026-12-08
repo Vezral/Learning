@@ -20,7 +20,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
   - **Highest-level → click-ops**: the admin group and the Terraform identity (Contributor on the subscription).
     Terraform only references them by object ID.
   - **Restricted → Terraform**: narrowly scoped identities the Terraform identity may grant (any role except a
-    deny-list), e.g. the build identity (`AcrPush`) and `sc-learning-build`.
+    deny-list), e.g. the build identity (`AcrPush`) and `sc-learning-build`. Storage data roles (on the deny-list,
+    as they could reach the state store) only inside the resource groups bootstrap vends.
   - **One identity and service connection per job and environment, named after the job** (`sc-learning-build`,
     `sc-learning-deploy-<env>`). Container Apps pull images with their own managed identity.
 - **`infra` and the environment stacks run through Azure Pipelines** (`terraform-infra`) so every apply leaves a
@@ -50,7 +51,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 - `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` and `Migrations.IntegrationTests` (real SQL Server
   via Testcontainers); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403,
   `latestFeature`; the pipeline installs it) and selects Microsoft.Testing.Platform for `dotnet test`.
-- `infra/bootstrap/` — state store + the Terraform identity's roles. `infra/` — shared platform (ACR, build
+- `infra/bootstrap/` — state store, the Terraform identity's roles, and the vended `rg-learning-<env>-<region>` groups
+  (resource-group vending: the platform layer of a one-subscription setup). `infra/` — shared platform (ACR, build
   identity, Container Apps environments). `infra/environments/<env>/` → `infra/modules/environment` →
   `modules/app-region`.
 - `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`; `templates/`; `vars/`.
