@@ -26,6 +26,16 @@ here.
   databases are in centralus, the apps in eastus2). Break-glass from a laptop then needs a temporary public rule or a
   VPN. ACR and state storage stay on public endpoints with Entra auth (private endpoints need ACR Premium and agents
   inside the VNet).
+- **OpenTelemetry for the API**, like the heartbeat function (task 012). Today it only writes console text
+  (`ContainerAppConsoleLogs_CL`, one row per line, so a multi-line entry is split and unordered): no requests,
+  dependencies or traces. `Azure.Monitor.OpenTelemetry.AspNetCore` (`AddOpenTelemetry().UseAzureMonitor()` with a
+  `ManagedIdentityCredential` for the app identity: ASP.NET Core, HttpClient and SqlClient instrumentation), only when
+  `APPLICATIONINSIGHTS_CONNECTION_STRING` is set; in `modules/environment`, `appi-learning-api-<env>-eus2` on the
+  regional workspace with local auth disabled, Monitoring Metrics Publisher for the app identity, and the connection
+  string plus `AZURE_CLIENT_ID` as Container App environment variables (`modules/app-region`). Check that EF Core's
+  SQL shows as `dependencies` under each request (Application map), and that one regional Application Insights per
+  environment suits a second region. Also consider the JSON console formatter (`Logging__Console__FormatterName=json`)
+  so the console logs left over are one row per entry.
 
 ## Later
 
