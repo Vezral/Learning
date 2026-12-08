@@ -79,7 +79,13 @@ UTC+08:00 (01:00 UTC).
       with an empty key); the host prefers it over the identity settings, so it couldn't reach host storage (keys,
       timer lock). Moved the app to `azapi_resource` with the complete app settings, adopted in place
       (`import` + `removed` in `environments/<env>/removed.tf`).
-    - [ ] Push; `terraform-infra` dev then prod; remove the `import`/`removed` blocks; re-run the deploy.
+    - [x] Push; `terraform-infra` dev then prod (no `AzureWebJobsStorage`, host keys load); `import`/`removed` blocks
+      removed.
+    - [x] Manual run (admin endpoint, master key): telemetry arrives; first attempt timed out on the paused database,
+      the rest failed `Login failed`: `api-deploy` had migrated dev and prod before their applies, skipping
+      `0002_HeartbeatUser.sql`.
+    - [ ] Re-run `api-deploy` (creates the heartbeat users), then run the function again.
+    - [ ] Portal *Code + Test*: needs CORS for `https://portal.azure.com` (added to `siteConfig`); push and apply.
   - [ ] Run once from the portal: a row in the database, traces in Application Insights.
   - [ ] Next day: a 01:00 UTC row without a manual run.
 

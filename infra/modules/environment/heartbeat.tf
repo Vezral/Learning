@@ -140,6 +140,10 @@ resource "azapi_resource" "heartbeat" {
       siteConfig = {
         minTlsVersion = "1.2"
         appSettings   = [for name, value in local.heartbeat_app_settings : { name = name, value = value }]
+        # The portal's Code + Test calls the admin endpoint from the browser; the master key still guards it.
+        cors = {
+          allowedOrigins = ["https://portal.azure.com"]
+        }
       }
     }
   }
