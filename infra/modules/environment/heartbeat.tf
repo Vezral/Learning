@@ -119,7 +119,8 @@ resource "azapi_resource" "heartbeat" {
   body = {
     kind = "functionapp,linux"
     properties = {
-      serverFarmId = azurerm_service_plan.heartbeat.id
+      # In the casing Azure returns: azapi compares strings exactly, so azurerm's "serverFarms" is a change every plan.
+      serverFarmId = replace(azurerm_service_plan.heartbeat.id, "serverFarms", "serverfarms")
       httpsOnly    = true
       functionAppConfig = {
         # Flex Consumption runs the zip a deployment uploads here, read with the app's identity.

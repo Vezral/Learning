@@ -83,7 +83,8 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   storage, keys and timers fail. With azapi, `siteConfig.appSettings` is the complete list; basic publishing auth is
   off through `azapi_update_resource` on `basicPublishingCredentialsPolicies`. Declare the
   `hidden-link: /app-insights-resource-id` tag: the portal adds it to link Application Insights, and azapi would
-  otherwise plan its removal.
+  otherwise plan its removal. azapi compares `body` strings exactly, so write resource IDs in the casing Azure
+  returns (`serverFarmId` with `serverfarms`), or every plan shows a change.
 - **The SQL firewall allows Azure services** (Container Apps have no fixed outbound IPs) until a private endpoint
   replaces it (`docs/tasks/backlog.md`).
 - **SQL servers can't be created in eastus2** on this subscription (`ProvisioningDisabled`; also eastus,
