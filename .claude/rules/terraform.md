@@ -23,7 +23,7 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
 - `environments/dev/`, `environments/prod/` — thin root stacks (own backend key, providers) calling
   `modules/environment` with `env = "<env>"`; they differ only in those two values.
 - `modules/environment/` — global `rg-learning-<env>` (identities); the regional RGs are looked up (`data`, vended by
-  bootstrap; `environments/<env>/removed.tf` forgot the ones it created before); app identity (`AcrPull`);
+  bootstrap); app identity (`AcrPull`);
   deploy identity + federated credential + role assignments + `sc-learning-deploy-<env>`; `app-region` per region.
   `database.tf`: in `database_location` (centralus, own `rg-learning-<env>-centralus` when no app runs there) the SQL
   server `sql-learning-<env>-cus-<suffix>` (Entra admin = migrate identity) and free-offer database
