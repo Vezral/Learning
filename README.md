@@ -9,7 +9,7 @@ To run the app locally:
 
 | Tool | Used for |
 | --- | --- |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | SQL Server, migrations and the API in Docker Compose; the integration tests |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | SQL Server, Azurite, migrations and the API in Docker Compose; the integration tests |
 | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Building, testing, `dotnet format`, running outside the containers |
 | [VS Code](https://code.visualstudio.com/) with the recommended extensions (`.vscode/extensions.json`) | Editing, debugging, `src/Api/Api.http` |
 | [Git](https://git-scm.com/) (on Windows, with Git Bash) | Cloning; the shell commands in the READMEs |

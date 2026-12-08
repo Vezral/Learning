@@ -1,8 +1,8 @@
 # CLAUDE.md
 
 Area details are path-scoped rules in `.claude/rules/` (`terraform.md`, `pipelines.md`, `csharp.md`, `api.md`,
-`migrations.md`, `functions.md`, `tests.md`, `readme.md`, `justfile.md`), loaded when Claude works on matching files; put new
-area-specific instructions there, not here.
+`migrations.md`, `functions.md`, `tests.md`, `readme.md`, `justfile.md`), loaded when Claude works on matching files;
+put new area-specific instructions there, not here.
 The runbook (every manual step, in order) is `infra/README.md`; running the app locally is in `README.md`.
 
 ## Goal
@@ -23,7 +23,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
     deny-list), e.g. the build identity (`AcrPush`) and `sc-learning-build`. Storage data roles (on the deny-list,
     as they could reach the state store) only inside the resource groups bootstrap vends.
   - **One identity and service connection per job and environment, named after the job** (`sc-learning-build`,
-    `sc-learning-deploy-<env>`). Container Apps pull images with their own managed identity.
+    `sc-learning-deploy-<env>`). Each app runs as its own managed identity (`id-learning-app-<env>`,
+    `id-learning-heartbeat-<env>`), which also pulls its image or reads its host storage.
 - **`infra` and the environment stacks run through Azure Pipelines** (`terraform-infra`) so every apply leaves a
   history; local runs are break-glass. **`bootstrap` is always applied locally** by the admin group.
 - No long-lived secrets (OIDC, managed identities), least privilege, access through **groups**, never a named user.
@@ -39,9 +40,10 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
   (SQL can't be created in eastus2 on this subscription). `southeastasia`: planned, blocked by quota.
 - **One subscription only** (free trial): shared, dev and prod live in it, isolated by resource group, all applied by
   `sc-learning-terraform`. Ideally each would be its own subscription with its own Terraform identity.
-- dev and prod each have their own state, `terraform-infra-<env>` approval, deploy identity, and Container App
-  (eastus2, scales to zero) with an Azure SQL free-offer database. They **share** one Container Apps environment per
-  region (quota) and one ACR: build once, deploy the same `<YYYYMMDD>.<n>` tag to dev, then to prod after approval.
+- dev and prod each have their own state, `terraform-infra-<env>` approval, deploy identity, Container App and
+  heartbeat function app (eastus2, both scale to zero) and Azure SQL free-offer database. They **share** one
+  Container Apps environment and Log Analytics workspace per region (quota) and one ACR: build once, deploy the same
+  `<YYYYMMDD>.<n>` tag (or function zip) to dev, then to prod after approval.
 
 ## Layout
 
@@ -50,13 +52,13 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
   `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build. `src/Functions/<App>/` — Azure
   Functions apps (.NET isolated worker, Flex Consumption): `Heartbeat` writes a row to `dbo.Heartbeat` daily.
 - `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests`, `Migrations.IntegrationTests` and
-  `Heartbeat.IntegrationTests` (real SQL Server
-  via Testcontainers, shared fixture in the `Testing.SqlServer` library); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403,
-  `latestFeature`; the pipeline installs it) and selects Microsoft.Testing.Platform for `dotnet test`.
+  `Heartbeat.IntegrationTests` (real SQL Server via Testcontainers, shared fixture in the `Testing.SqlServer`
+  library); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403, `latestFeature`; the
+  pipeline installs it) and selects Microsoft.Testing.Platform for `dotnet test`.
 - `infra/bootstrap/` — state store, the Terraform identity's roles, and the vended `rg-learning-<env>-<region>` groups
   (resource-group vending: the platform layer of a one-subscription setup). `infra/` — shared platform (ACR, build
-  identity, Container Apps environments). `infra/environments/<env>/` → `infra/modules/environment` →
-  `modules/app-region`.
+  identity, Container Apps environments and their Log Analytics workspaces, where Application Insights also
+  stores). `infra/environments/<env>/` → `infra/modules/environment` → `modules/app-region`.
 - `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`, `heartbeat-build-deploy`; `templates/`; `vars/`.
 - `justfile` — local commands, grouped by what they act on (`docker-*`, `db-*`, `heartbeat-*`).
 - `compose.yaml` — local stack: SQL Server (`sql-data` volume, `sa` password from the gitignored `.env`), Azurite (the
@@ -71,8 +73,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 
 ## Tasks
 
-- **Live:** bootstrap, the shared platform, dev and prod (Task CRUD on Azure SQL), all applied and deployed by the
-  pipelines.
+- **Live:** bootstrap, the shared platform, dev and prod (Task CRUD on Azure SQL, and the daily heartbeat function),
+  all applied and deployed by the pipelines.
 - **When starting, continuing or checking the progress of a task**, read `docs/tasks/`: `backlog.md` (not started),
   `NNN-<slug>.md` (one per task, with its status) and `README.md` (how to start and finish one, with the template).
   Otherwise don't load them.

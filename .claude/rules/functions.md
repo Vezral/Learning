@@ -11,10 +11,12 @@ with its Azure resources in `infra/modules/environment/<app>.tf` and its own `<a
 `Heartbeat` (`WriteHeartbeat`, a timer that inserts a row into `dbo.Heartbeat` with Dapper).
 
 - **A function is a class with a `[Function]` method**; the worker SDK's source generator finds it (no registration in
-  `Program.cs`) and writes `functions.metadata`. Several functions may share an app; they scale together.
+  `Program.cs`) and writes `functions.metadata`. Several functions may share an app; Flex Consumption scales them
+  by trigger group (all HTTP functions together, most other triggers each on their own), and a timer stays a
+  single run through its lock.
 - **Settings are app settings**, flat with `__` (`ConnectionStrings__Database`); a trigger reads one with `%Name%`
   (`%HeartbeatSchedule%`). Locally from `local.settings.json` (committed, no secrets) and user secrets; in Azure from
-  `app_settings` in Terraform.
+  `local.heartbeat_app_settings` in `heartbeat.tf` (the complete list: azapi, see `terraform.md`).
 - **Timer schedules are UTC in Azure**: Linux plans ignore `WEBSITE_TIME_ZONE`, and Core Tools uses the machine's
   local time zone. Each run leaves a lock and a schedule record in host storage (Azurite locally); a missed run fires
   once at start-up with `IsPastDue`.

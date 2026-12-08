@@ -12,10 +12,14 @@ job `caj-learning-migrate-<env>-eus2`, signed in as the migrate identity (the SQ
 - `Schema/*.sql` run once each, in name order (journal `dbo.SchemaVersions`, by embedded resource name).
 - `Permissions/NNNN_<Key>User.sql` run every time (idempotent), each creating the database user of one managed
   identity (`CREATE USER … WITH SID = <client ID>, TYPE = E`) with only the rights it needs (the app:
-  `db_datareader` + `db_datawriter`, no DDL; the heartbeat function: `INSERT, SELECT` on `dbo.Heartbeat`): no Graph permissions, no manual SQL step. `DatabaseUsers` runs each
-  with `$IdentityName$` / `$IdentityClientId$` from `Identities:<Key>:Name` / `ClientId` (the job's
-  `Identities__<Key>__*` in `modules/environment/database.tf`) and skips one whose identity isn't set; a script
-  name that doesn't match the pattern fails the run. A new identity: a new script and two settings, no code change.
+  `db_datareader` + `db_datawriter`, no DDL; the heartbeat function: `INSERT, SELECT` on `dbo.Heartbeat`): no Graph
+  permissions, no manual SQL step. `DatabaseUsers` runs each with `$IdentityName$` / `$IdentityClientId$` from
+  `Identities:<Key>:Name` / `ClientId` (the job's `Identities__<Key>__*` in `modules/environment/database.tf`) and
+  skips one whose identity isn't set; a script name that doesn't match the pattern fails the run. A new identity: a
+  new script and two settings, no code change.
+  - **A new identity's user needs the apply before the migration**: `api-build-push` → `api-deploy` usually migrates
+    before `terraform-infra` is approved, so the script is skipped ("not set: skipping") and the identity's sign-in
+    fails with `Login failed for user '<token-identified principal>'`. Re-run `api-deploy` after the apply.
 - `DevData/<schema>.<table>.sql`: local development data, one `INSERT` per row. Loaded (parents first, one
   transaction) only with `LoadDevData` and only into a **new** database (no schema script journaled before this run),
   so an existing local database is never touched: `just docker-reset-db` gets a fresh copy. Exported from a local
