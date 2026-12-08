@@ -111,6 +111,11 @@ resource "azapi_resource" "heartbeat" {
     identity_ids = [azurerm_user_assigned_identity.heartbeat.id]
   }
 
+  # The portal's link to Application Insights (Monitor, Invocations); it adds this tag itself if it's missing.
+  tags = {
+    "hidden-link: /app-insights-resource-id" = azurerm_application_insights.heartbeat.id
+  }
+
   body = {
     kind = "functionapp,linux"
     properties = {

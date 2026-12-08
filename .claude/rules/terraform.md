@@ -81,7 +81,9 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   `azurerm_function_app_flex_consumption`**: azurerm (4.81, unchanged in 5.x) always writes an `AzureWebJobsStorage`
   connection string (empty key with identity auth), which the host prefers over `AzureWebJobsStorage__*`, so host
   storage, keys and timers fail. With azapi, `siteConfig.appSettings` is the complete list; basic publishing auth is
-  off through `azapi_update_resource` on `basicPublishingCredentialsPolicies`.
+  off through `azapi_update_resource` on `basicPublishingCredentialsPolicies`. Declare the
+  `hidden-link: /app-insights-resource-id` tag: the portal adds it to link Application Insights, and azapi would
+  otherwise plan its removal.
 - **The SQL firewall allows Azure services** (Container Apps have no fixed outbound IPs) until a private endpoint
   replaces it (`docs/tasks/backlog.md`).
 - **SQL servers can't be created in eastus2** on this subscription (`ProvisioningDisabled`; also eastus,
