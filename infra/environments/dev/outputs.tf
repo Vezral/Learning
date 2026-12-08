@@ -21,3 +21,11 @@ output "database_name" {
 output "migration_job_name" {
   value = module.environment.migration_job_name
 }
+
+output "heartbeat_function_app_name" {
+  value = module.environment.heartbeat_function_app_name
+}
+
+output "heartbeat_resource_group_name" {
+  value = module.environment.heartbeat_resource_group_name
+}

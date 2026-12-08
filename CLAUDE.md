@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Area details are path-scoped rules in `.claude/rules/` (`terraform.md`, `pipelines.md`, `csharp.md`, `api.md`,
-`migrations.md`, `tests.md`, `readme.md`, `justfile.md`), loaded when Claude works on matching files; put new
+`migrations.md`, `functions.md`, `tests.md`, `readme.md`, `justfile.md`), loaded when Claude works on matching files; put new
 area-specific instructions there, not here.
 The runbook (every manual step, in order) is `infra/README.md`; running the app locally is in `README.md`.
 
@@ -47,19 +47,22 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 
 - `src/Api/` — ASP.NET Core (.NET 10) API, by feature. `src/Migrations/` — DbUp schema migrations (own image) and
   local dev data (`DevData/`).
-  `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build.
-- `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests` and `Migrations.IntegrationTests` (real SQL Server
+  `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build. `src/Functions/<App>/` — Azure
+  Functions apps (.NET isolated worker, Flex Consumption): `Heartbeat` writes a row to `dbo.Heartbeat` daily.
+- `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests`, `Migrations.IntegrationTests` and
+  `Heartbeat.IntegrationTests` (real SQL Server
   via Testcontainers, shared fixture in the `Testing.SqlServer` library); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403,
   `latestFeature`; the pipeline installs it) and selects Microsoft.Testing.Platform for `dotnet test`.
 - `infra/bootstrap/` — state store, the Terraform identity's roles, and the vended `rg-learning-<env>-<region>` groups
   (resource-group vending: the platform layer of a one-subscription setup). `infra/` — shared platform (ACR, build
   identity, Container Apps environments). `infra/environments/<env>/` → `infra/modules/environment` →
   `modules/app-region`.
-- `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`; `templates/`; `vars/`.
-- `justfile` — local commands, grouped by what they act on (`docker-*`, `db-*`).
-- `compose.yaml` — local stack: SQL Server (`sql-data` volume, `sa` password from the gitignored `.env`), one-off
-  `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` + *Containers: .NET Launch* debug the
-  API container.
+- `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`, `heartbeat-build-deploy`; `templates/`; `vars/`.
+- `justfile` — local commands, grouped by what they act on (`docker-*`, `db-*`, `heartbeat-*`).
+- `compose.yaml` — local stack: SQL Server (`sql-data` volume, `sa` password from the gitignored `.env`), Azurite (the
+  functions' host storage), one-off `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` +
+  *Containers: .NET Launch* debug the API container. Functions run outside it with Core Tools (`func`), debugged
+  with *Attach to .NET Functions*.
 - `Directory.Build.props` — shared .NET properties (target framework, nullable, implicit usings, code style enforced
   on build, warnings as errors). `Directory.Packages.props` — every package version (Central Package Management).
   The Dockerfiles copy both before `dotnet restore`.

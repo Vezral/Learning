@@ -6,5 +6,8 @@
     "files.eol": "\n",
     "[markdown]": {
         "files.trimTrailingWhitespace": false
-    }
+    },
+    "azureFunctions.projectLanguage": "C#",
+    "azureFunctions.projectRuntime": "~4",
+    "azureFunctions.projectSubpath": "src/Functions/Heartbeat"
 }

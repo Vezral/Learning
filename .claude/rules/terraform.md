@@ -29,6 +29,12 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   server `sql-learning-<env>-cus-<suffix>` (Entra admin = migrate identity) and free-offer database
   `sqldb-learning-<env>` (`azapi_resource`); the migrate identity `id-learning-migrate-<env>` (`AcrPull`) and, in the
   first app region, the migration job `caj-learning-migrate-<env>-eus2` (image owned by `api-deploy`).
+  `heartbeat.tf`: in the first app region's vended group, the heartbeat function (`src/Functions/Heartbeat`):
+  identity `id-learning-heartbeat-<env>`, keyless storage `stlearninghb<env><suffix>` (host storage + `app-package`
+  deployment container, Storage Blob Data Owner), Application Insights `appi-learning-heartbeat-<env>-eus2` on the
+  shared workspace (Entra ingestion only, Monitoring Metrics Publisher), FC1 plan and
+  `func-learning-heartbeat-<env>-eus2`; the deploy identity gets Website Contributor on it (code owned by
+  `heartbeat-build-deploy`).
 - `modules/app-region/` — the API Container App `ca-learning-api-<env>-<eus2|sea>` in the region's shared
   environment. Image set once (`api:latest`), then owned by `api-deploy` (`ignore_changes`).
   `ConnectionStrings__Database` (app identity, no secret) is an environment variable.
@@ -62,6 +68,9 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
 
 - **Resource providers are registered explicitly** (`resource_provider_registrations = "none"` +
   `resource_providers_to_register` in each `providers.tf`); a new resource type needs its provider added.
+- **Storage accounts have shared keys disabled** (`shared_access_key_enabled = false`), so every stack with one sets
+  `storage_use_azuread = true` on its azurerm provider. A new one goes in a vended group if an identity needs a
+  data role on it.
 - **Each stack sets its own state `container_name` and `key` in its backend block**; `backend.hcl` and the pipeline
   pass only the resource group and storage account (a `container_name` there would override the stack's).
 - **The SQL free offer needs `azapi`** (`useFreeLimit` isn't in azurerm 4.81). Moving to azurerm later needs

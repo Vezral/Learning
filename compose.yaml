@@ -57,5 +57,17 @@ services:
       migrations:
         condition: service_completed_successfully
 
+  # Local stand-in for Azure Storage: host storage of the heartbeat function (src/Functions/Heartbeat,
+  # AzureWebJobsStorage=UseDevelopmentStorage=true in its local.settings.json).
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    ports:
+      - "10000:10000" # Blob
+      - "10001:10001" # Queue
+      - "10002:10002" # Table
+    volumes:
+      - azurite-data:/data
+
 volumes:
   sql-data:
+  azurite-data:

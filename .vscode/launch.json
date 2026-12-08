@@ -44,6 +44,14 @@
             "sourceFileMap": {
                 "/src": "${workspaceFolder}"
             }
+        },
+        {
+            // Builds the heartbeat function, starts it with Core Tools (func: host start) and attaches to its worker.
+            "name": "Attach to .NET Functions",
+            "type": "coreclr",
+            "request": "attach",
+            "processId": "${command:azureFunctions.pickProcess}",
+            "preLaunchTask": "func: host start"
         }
     ]
 }

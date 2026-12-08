@@ -14,7 +14,7 @@ local-database := "Server=localhost,1433;Database=Learning;User Id=sa;Password="
 default:
     @just --list
 
-# Start SQL Server, the migrations, then the API on http://localhost:9000
+# Start SQL Server, Azurite, the migrations, then the API on http://localhost:9000
 [group('docker')]
 docker-up:
     docker compose up -d --build
@@ -39,3 +39,9 @@ docker-reset-db:
 [group('db')]
 db-export-dev-data $ConnectionStrings__Database=local-database:
     dotnet run --project src/Migrations -- --ExportDevData src/Migrations/DevData
+
+# Run the heartbeat function with Core Tools against the local database (the stack must be running)
+[group('heartbeat')]
+[working-directory('src/Functions/Heartbeat')]
+heartbeat-start $ConnectionStrings__Database=local-database:
+    func start

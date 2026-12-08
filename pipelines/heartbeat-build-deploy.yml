@@ -1,0 +1,90 @@
+# Tests and publishes the heartbeat function (src/Functions/Heartbeat) on every update to main, then deploys the same
+# zip to dev, then prod after approval. A rollback is a manual run of an older commit.
+# The pipeline is set up by hand (infra/README.md); the function apps and the sc-learning-deploy-<env> service
+# connections are created by Terraform (infra/modules/environment).
+
+trigger:
+  branches:
+    include:
+      - main
+  # What goes into the zip, and the tests that gate it. Add any new input.
+  paths:
+    include:
+      - src/Functions/Heartbeat
+      - src/Analyzers
+      - src/Migrations # the schema the tests run against
+      - tests/Heartbeat.IntegrationTests
+      - tests/Testing.SqlServer
+      - tests/Directory.Build.props
+      - tests/BannedSymbols.txt
+      - .editorconfig
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
+      - pipelines/heartbeat-build-deploy.yml
+      - pipelines/templates/function-deploy.yml
+      - pipelines/vars
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - template: vars/dev.yml
+  - template: vars/prod.yml
+
+stages:
+  - stage: Build
+    jobs:
+      - job: Build
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK (global.json)
+            inputs:
+              useGlobalJson: true
+
+          # The integration tests start SQL Server in Docker.
+          - script: >-
+              dotnet test --project tests/Heartbeat.IntegrationTests -c Release
+              --report-xunit-trx --results-directory "$(Agent.TempDirectory)/test-results"
+            displayName: Test
+
+          - task: PublishTestResults@2
+            displayName: Publish test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: $(Agent.TempDirectory)/test-results/*.trx
+
+          # Build once: dev and prod deploy this zip. -r includes the .azurefunctions folder the worker needs.
+          - script: |
+              set -euo pipefail
+              dotnet publish src/Functions/Heartbeat -c Release -o "$(Agent.TempDirectory)/heartbeat"
+              mkdir -p "$(Build.ArtifactStagingDirectory)/heartbeat"
+              cd "$(Agent.TempDirectory)/heartbeat"
+              zip -qr "$(Build.ArtifactStagingDirectory)/heartbeat/heartbeat.zip" .
+            displayName: Publish
+
+          - publish: $(Build.ArtifactStagingDirectory)/heartbeat
+            artifact: heartbeat
+            displayName: Upload artifact
+
+  - template: templates/function-deploy.yml
+    parameters:
+      env: dev
+      serviceConnection: ${{ variables.devDeployServiceConnection }}
+      app: heartbeat
+      artifact: heartbeat
+      location: eastus2
+      short: eus2
+
+  # The approval is on app-prod-eastus2.
+  - template: templates/function-deploy.yml
+    parameters:
+      env: prod
+      serviceConnection: ${{ variables.prodDeployServiceConnection }}
+      app: heartbeat
+      artifact: heartbeat
+      location: eastus2
+      short: eus2

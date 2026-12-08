@@ -3,10 +3,12 @@
     <Project Path="tests/Analyzers.Tests/Analyzers.Tests.csproj" />
     <Project Path="tests/Api.IntegrationTests/Api.IntegrationTests.csproj" />
     <Project Path="tests/Api.Tests/Api.Tests.csproj" />
+    <Project Path="tests/Heartbeat.IntegrationTests/Heartbeat.IntegrationTests.csproj" />
     <Project Path="tests/Migrations.IntegrationTests/Migrations.IntegrationTests.csproj" />
     <Project Path="tests/Testing.SqlServer/Testing.SqlServer.csproj" />
   </Folder>
   <Project Path="src/Analyzers/Analyzers.csproj" />
   <Project Path="src/Api/Api.csproj" />
   <Project Path="src/Migrations/Migrations.csproj" />
+  <Project Path="src/Functions/Heartbeat/Heartbeat.csproj" />
 </Solution>

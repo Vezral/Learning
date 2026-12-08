@@ -14,6 +14,7 @@ To run the app locally:
 | [VS Code](https://code.visualstudio.com/) with the recommended extensions (`.vscode/extensions.json`) | Editing, debugging, `src/Api/Api.http` |
 | [Git](https://git-scm.com/) (on Windows, with Git Bash) | Cloning; the shell commands in the READMEs |
 | [just](https://just.systems/) (optional) | Shortcuts for the local stack (`justfile`) |
+| [Azure Functions Core Tools](https://learn.microsoft.com/azure/azure-functions/functions-run-local) v4 | Running and debugging the heartbeat function (`func`) |
 
 To set up Azure (see [infra/README.md](infra/README.md)), also:
 
@@ -29,6 +30,7 @@ On Windows, the tools install with winget:
 
 ```powershell
 winget install Docker.DockerDesktop Microsoft.DotNet.SDK.10 Microsoft.VisualStudioCode Git.Git Casey.Just
+winget install Microsoft.Azure.FunctionsCoreTools
 winget install Microsoft.AzureCLI Hashicorp.Terraform Microsoft.Sqlcmd
 ```
 
@@ -56,7 +58,7 @@ To change it later, run `just docker-reset-db`.
 ### Starting the stack
 
 ```sh
-just docker-up          # SQL Server, migrations, then the API on http://localhost:9000
+just docker-up          # SQL Server, Azurite, migrations, then the API on http://localhost:9000
 just docker-logs        # follow the API's logs; `just docker-logs migrations` for another service
 just docker-down        # stop; keeps the database
 just docker-reset-db    # delete the database and start again
@@ -123,6 +125,22 @@ dotnet user-secrets --project src/Api set ConnectionStrings:Database "$cs"
 docker compose up -d --wait sql
 dotnet run --project src/Migrations
 dotnet run --project src/Api           # http://localhost:5126 (set Api_HostAddress in src/Api/Api.http)
+```
+
+### Running the heartbeat function
+
+With the stack running (`just docker-up`), this runs `src/Functions/Heartbeat` every minute against the local
+database:
+
+```sh
+just heartbeat-start
+```
+
+To debug it in VS Code, store the connection string once, then run **Attach to .NET Functions**:
+
+```sh
+cs='Server=localhost,1433;Database=Learning;User Id=sa;Password=<password>;TrustServerCertificate=True'
+dotnet user-secrets --project src/Functions/Heartbeat set ConnectionStrings:Database "$cs"
 ```
 
 ## Running the tests

@@ -22,3 +22,11 @@ output "database_name" {
 output "migration_job_name" {
   value = azurerm_container_app_job.migrate.name
 }
+
+output "heartbeat_function_app_name" {
+  value = azurerm_function_app_flex_consumption.heartbeat.name
+}
+
+output "heartbeat_resource_group_name" {
+  value = azurerm_function_app_flex_consumption.heartbeat.resource_group_name
+}

@@ -4,14 +4,14 @@
 | --- | --- | --- | --- |
 | `bootstrap/` | State storage account, the Terraform identity's Azure roles, the environments' regional resource groups (vended) | `tfstate-bootstrap` / `bootstrap.tfstate` | You, **locally** |
 | `.` | Shared platform: ACR, build identity, Container Apps environment per region | `tfstate` / `learning.tfstate` | `terraform-infra` (stage `shared`) |
-| `environments/dev/`, `environments/prod/` | One environment: identities, Container Apps, Azure SQL, migration job | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
+| `environments/dev/`, `environments/prod/` | One environment: identities, Container Apps, Azure SQL, migration job, heartbeat function app | `tfstate` / `learning-<env>.tfstate` | `terraform-infra` (stages `dev`, `prod`) |
 
 - **`infra` and environment changes:** open a PR to `main`. After merge, `terraform-infra` plans each stack (shared,
   dev, prod), waits for approval, then applies it.
 - **`bootstrap` changes:** merge to `main`, then apply locally as a member of `sg-learning-terraform-admins` (see
   *Changing bootstrap*).
 
-Set everything up once by following steps 1–5 in order.
+Set everything up once by following steps 1–6 in order.
 
 ## Names used by hand
 
@@ -24,10 +24,11 @@ The pipeline YAML refers to these names, so they must match exactly.
 | Service connection | `sc-learning-build` (created by Terraform) | `pipelines/vars/shared.yml` |
 | Service connection | `sc-learning-deploy-dev`, `sc-learning-deploy-prod` (created by Terraform) | `pipelines/vars/dev.yml`, `prod.yml` |
 | Environment | `terraform-infra`, `terraform-infra-dev`, `terraform-infra-prod` | `pipelines/terraform-infra.yml` |
-| Environment | `app-dev-eastus2`, `app-prod-eastus2` (`app-<env>-<region>`) | `pipelines/api-deploy.yml` |
+| Environment | `app-dev-eastus2`, `app-prod-eastus2` (`app-<env>-<region>`) | `pipelines/api-deploy.yml`, `pipelines/heartbeat-build-deploy.yml` |
 | Pipeline | `terraform-infra` (folder `\infra`) | — |
 | Pipeline | `api-build-push` (folder `\app`) | `pipelines/api-deploy.yml` (resource trigger) |
 | Pipeline | `api-deploy` (folder `\app`) | — |
+| Pipeline | `heartbeat-build-deploy` (folder `\app`) | — |
 
 ## 1. Click-ops (before the first bootstrap)
 
@@ -175,6 +176,28 @@ az containerapp show -n ca-learning-api-prod-eus2 -g rg-learning-prod-eastus2 \
 ```
 
 To roll back, *Run pipeline* on `api-deploy` → *Resources* → `build` → pick an older `api-build-push` run.
+
+## 6. `heartbeat-build-deploy` pipeline (Azure DevOps, by hand)
+
+Needs the dev and prod stacks applied (step 3) and the environments from step 5.
+
+1. **Pipeline** — *New pipeline* → `/pipelines/heartbeat-build-deploy.yml` → **Save** → rename to
+   **`heartbeat-build-deploy`**, folder **`\app`**. **Run** it once and **Permit** `sc-learning-deploy-dev`,
+   `sc-learning-deploy-prod` and both environments.
+
+Check the result, then run the function once by hand (*Function App → WriteHeartbeat → Code + Test → Test/Run*):
+
+```sh
+az functionapp function list -n func-learning-heartbeat-dev-eus2 -g rg-learning-dev-eastus2 --query "[].name" -o tsv
+```
+
+Its runs and logs are in Application Insights `appi-learning-heartbeat-<env>-eus2`:
+
+```kusto
+traces | where message startswith "Wrote heartbeat" | order by timestamp desc
+```
+
+To roll back, *Run pipeline* on `heartbeat-build-deploy` with an older commit.
 
 ## Database
 

@@ -12,7 +12,7 @@ job `caj-learning-migrate-<env>-eus2`, signed in as the migrate identity (the SQ
 - `Schema/*.sql` run once each, in name order (journal `dbo.SchemaVersions`, by embedded resource name).
 - `Permissions/NNNN_<Key>User.sql` run every time (idempotent), each creating the database user of one managed
   identity (`CREATE USER … WITH SID = <client ID>, TYPE = E`) with only the rights it needs (the app:
-  `db_datareader` + `db_datawriter`, no DDL): no Graph permissions, no manual SQL step. `DatabaseUsers` runs each
+  `db_datareader` + `db_datawriter`, no DDL; the heartbeat function: `INSERT, SELECT` on `dbo.Heartbeat`): no Graph permissions, no manual SQL step. `DatabaseUsers` runs each
   with `$IdentityName$` / `$IdentityClientId$` from `Identities:<Key>:Name` / `ClientId` (the job's
   `Identities__<Key>__*` in `modules/environment/database.tf`) and skips one whose identity isn't set; a script
   name that doesn't match the pattern fails the run. A new identity: a new script and two settings, no code change.

@@ -28,6 +28,12 @@ are not in Terraform because whatever applies them could edit prod's approvals.
   smoke test against the new revision (`templates/app-deploy.yml`). Dev, then prod after approval on
   `app-prod-eastus2` (a later region is deployed `after` eastus2, without its own approval). A manual run with an
   older build rolls the app back; migrations only go forward.
+- `heartbeat-build-deploy.yml` — on `main` changes to the heartbeat function or its test inputs: runs
+  `Heartbeat.IntegrationTests`, `dotnet publish` → `heartbeat.zip` artifact, then per environment (dev, then prod
+  after approval on `app-prod-eastus2`) `az functionapp deployment source config-zip` and waits until the host lists
+  its functions (`templates/function-deploy.yml`, generic per function app). `api-build-push` excludes
+  `src/Functions` and the heartbeat tests from its trigger but still runs them. The schema the function needs ships
+  with `api-deploy`'s migrations.
 
 ## Values
 

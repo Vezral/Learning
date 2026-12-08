@@ -29,25 +29,53 @@ UTC+08:00 (01:00 UTC).
 - **Four commits**: resource-group vending; generic database-user permissions (`Identities:<Key>`); a shared SQL
   Server test fixture; then the heartbeat itself. The function project and local setup are created by hand in VS
   Code as a hands-on exercise.
+- **`src/Functions/<App>/`**, grouping function apps rather than one top-level folder each.
+- **Dapper over EF Core or raw `SqlCommand`**: one `INSERT … OUTPUT … DEFAULT VALUES`; EF would add a model and a
+  second mapping of the schema for one statement. The database sets both columns (`NEWSEQUENTIALID()`,
+  `SYSDATETIMEOFFSET()`).
+- **OpenTelemetry (`telemetryMode`) over the Application Insights SDK**, the current recommendation for the isolated
+  worker; Application Insights with local auth disabled, so the worker's exporter signs in with the app's identity.
+- **Microsoft.Data.SqlClient 6.1.7**, what EF Core uses: 7.0+ moves Entra ID auth into
+  `Microsoft.Data.SqlClient.Extensions.Azure`, and transitive pinning would have upgraded the API and Migrations too.
+- **The schedule is UTC (`0 0 1 * * *`)**: `WEBSITE_TIME_ZONE` isn't supported on Linux plans, and Core Tools ignores
+  it (it uses the machine's time zone).
+- **`[FixedDelayRetry(5, "00:00:20")]`** covers a paused database resuming; checked locally by stopping SQL Server
+  mid-run (attempts 20 s apart, recovered once it was back).
+- **Local runs**: Azurite in `compose.yaml` for host storage; the connection string from `.env` (`just
+  heartbeat-start`) or user secrets (F5), which Core Tools reads itself.
+- **A generic `templates/function-deploy.yml`** (`config-zip`, then wait for the function list) on the existing
+  `app-<env>-eastus2` environments: prod reuses its approval, and the deploy identity gets only Website Contributor
+  on the app.
 
 ## Steps
 
-- [ ] Commit 1, resource-group vending: `bootstrap/environments.tf` (vended groups, one-time imports, scoped
+- [x] Commit 1, resource-group vending: `bootstrap/environments.tf` (vended groups, one-time imports, scoped
   delegation), the environment module looks the groups up, `environments/<env>/removed.tf`; docs.
   - [x] Bootstrap applied locally (imports + delegations), then the `import` block removed.
-  - [ ] `terraform-infra`: dev and prod plans show the groups removed from state, nothing destroyed.
+  - [x] `terraform-infra`: dev and prod plans show the groups removed from state, nothing destroyed.
 - [x] Commit 2, generic permissions: `Permissions/NNNN_<Key>User.sql` with `Identities:<Key>:Name/ClientId`
   (`DatabaseUsers`). Checked locally: without settings it skips `0001_AppUser.sql`; with a fake `App` identity it
   runs that script with the values substituted (box SQL Server then rejects `TYPE = E`, as expected).
 - [x] Commit 3, shared SQL Server test fixture (`tests/Testing.SqlServer`); all 29 tests pass locally.
-- [ ] Push commits 1–3 together:
-  - [ ] `terraform-infra`: dev and prod show the regional groups removed from state (no destroy) and the migration
+- [x] Push commits 1–3 together (all pipelines green):
+  - [x] `terraform-infra`: dev and prod show the regional groups removed from state (no destroy) and the migration
     job's `AppIdentity__*` → `Identities__App__*`.
-  - [ ] `api-build-push`: tests pass.
-  - [ ] `api-deploy`: the migrate log runs `0001_AppUser.sql` for `App` (re-run if it ran before the dev apply and
+  - [x] `api-build-push`: tests pass.
+  - [x] `api-deploy`: the migrate log runs `0001_AppUser.sql` for `App` (re-run if it ran before the dev apply and
     skipped it); `/tasks` smoke test passes.
-- [ ] Commit 4, heartbeat: table and user, `src/Heartbeat` (hands-on), tests, `heartbeat.tf`, pipeline, local setup,
-  docs.
+- [ ] Commit 4, heartbeat: table and user, `src/Functions/Heartbeat` (hands-on), tests, `heartbeat.tf`, pipeline,
+  local setup, docs.
+  - [x] Function project, Azurite, `just heartbeat-start`, F5 attach; rows written locally every minute; retry checked.
+  - [x] `tests/Heartbeat.IntegrationTests`; all 30 tests pass.
+  - [x] `heartbeat.tf`, providers, migration job settings; `terraform validate` passes for dev and prod.
+  - [x] `heartbeat-build-deploy` + `templates/function-deploy.yml`; `api-build-push` excludes the function.
+  - [ ] `Program.cs`: the Azure Monitor exporter signs in with `AZURE_CLIENT_ID` (hands-on).
+  - [ ] Push; `terraform-infra` dev then prod (Storage, Insights, Web providers registered; check for a storage 403).
+  - [ ] `api-build-push` → `api-deploy`: migrate log runs `0002_CreateHeartbeatTable.sql` and
+    `0002_HeartbeatUser.sql` for `Heartbeat` (re-run if it ran before the dev apply).
+  - [ ] Register `heartbeat-build-deploy` (`infra/README.md` step 6); deploy dev, then prod.
+  - [ ] Run once from the portal: a row in the database, traces in Application Insights.
+  - [ ] Next day: a 01:00 UTC row without a manual run.
 
 ## Verification
 

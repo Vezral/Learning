@@ -65,6 +65,37 @@
                 "cwd": "${workspaceFolder}"
             },
             "problemMatcher": []
+        },
+        {
+            // Used by "func: host start": a Debug build of the heartbeat function.
+            "label": "build (functions)",
+            "command": "dotnet",
+            "type": "process",
+            "args": [
+                "build",
+                "/property:GenerateFullPaths=true",
+                "/consoleloggerparameters:NoSummary"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/src/Functions/Heartbeat"
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            // Used by "Attach to .NET Functions": the Functions host with the heartbeat worker, waiting for the debugger.
+            "label": "func: host start",
+            "type": "func",
+            "command": "host start",
+            "args": [
+                "--dotnet-isolated-debug",
+                "--enable-json-output"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/src/Functions/Heartbeat/bin/Debug/net10.0"
+            },
+            "dependsOn": "build (functions)",
+            "isBackground": true,
+            "problemMatcher": "$func-dotnet-watch"
         }
     ]
 }

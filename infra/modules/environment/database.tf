@@ -159,6 +159,17 @@ resource "azurerm_container_app_job" "migrate" {
         name  = "Identities__App__ClientId"
         value = azurerm_user_assigned_identity.app.client_id
       }
+
+      # The heartbeat function's database user (heartbeat.tf).
+      env {
+        name  = "Identities__Heartbeat__Name"
+        value = azurerm_user_assigned_identity.heartbeat.name
+      }
+
+      env {
+        name  = "Identities__Heartbeat__ClientId"
+        value = azurerm_user_assigned_identity.heartbeat.client_id
+      }
     }
   }
 

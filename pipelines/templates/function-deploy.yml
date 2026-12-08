@@ -1,0 +1,60 @@
+# Deploys the `artifact` zip (a dotnet publish output) to one environment's Flex Consumption function app, then waits
+# until the host lists its functions. A deployment on the app-<env>-<region> Azure DevOps environment, so prod reuses
+# its approval and the Environments page shows what runs where. Resource names follow infra/modules/environment.
+
+parameters:
+  - name: env
+    type: string
+  - name: serviceConnection
+    type: string
+  - name: app # the function app's name stem: func-learning-<app>-<env>-<short>
+    type: string
+  - name: artifact
+    type: string
+  - name: location # the app's region (the first of locations in infra/modules/environment)
+    type: string
+  - name: short
+    type: string
+
+stages:
+  - stage: Deploy_${{ parameters.env }}
+    displayName: Deploy ${{ parameters.env }}
+    jobs:
+      - deployment: Deploy
+        displayName: ${{ parameters.location }}
+        environment: app-${{ parameters.env }}-${{ parameters.location }}
+        variables:
+          resourceGroup: rg-learning-${{ parameters.env }}-${{ parameters.location }}
+          functionApp: func-learning-${{ parameters.app }}-${{ parameters.env }}-${{ parameters.short }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: ${{ parameters.artifact }}
+
+                - task: AzureCLI@2
+                  displayName: Deploy $(Build.BuildNumber)
+                  inputs:
+                    azureSubscription: ${{ parameters.serviceConnection }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      set -euo pipefail
+                      az functionapp deployment source config-zip --name "$(functionApp)" \
+                        --resource-group "$(resourceGroup)" \
+                        --src "$(Pipeline.Workspace)/${{ parameters.artifact }}/${{ parameters.artifact }}.zip" \
+                        --output none
+                      # An empty list means the host didn't load the worker (wrong runtime, missing
+                      # functions.metadata): the deployment "succeeds" but nothing would ever run.
+                      for _ in $(seq 1 12); do
+                        functions=$(az functionapp function list --name "$(functionApp)" \
+                          --resource-group "$(resourceGroup)" --query "[].name" --output tsv)
+                        if [ -n "$functions" ]; then
+                          echo "$(functionApp) runs $(Build.BuildNumber): $(echo $functions | tr '\n' ' ')"
+                          exit 0
+                        fi
+                        sleep 10
+                      done
+                      echo "##vso[task.logissue type=error]$(functionApp) lists no functions after the deployment."
+                      exit 1
