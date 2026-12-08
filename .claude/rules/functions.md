@@ -21,6 +21,10 @@ with its Azure resources in `infra/modules/environment/<app>.tf` and its own `<a
 - **No keys anywhere**: host storage (`AzureWebJobsStorage__accountName/__credential/__clientId`), the deployment
   container, SQL and Application Insights all use the app's user-assigned identity. The Azure Monitor exporter only
   runs when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set and signs in with `AZURE_CLIENT_ID`'s identity.
+- **Run a non-HTTP function by hand with `curl`**, not the portal: `POST /admin/functions/<Name>` with the master key
+  (`infra/README.md`). The portal's *Test/Run* adds a live-logs header that OpenTelemetry mode doesn't support: `202`,
+  then nothing. **Rotate the master key** with `POST /admin/host/keys/_master` (current key in `x-functions-key`);
+  `az functionapp keys set` returns `Not Found` on Flex.
 - **Microsoft.Data.SqlClient stays on 6.1.x** (`Directory.Packages.props`): 7.0+ moves Entra ID authentication into a
   separate package.
 - **Tests call the function class directly** (`new WriteHeartbeat(configuration, logger).Run(...)`), with a migrated

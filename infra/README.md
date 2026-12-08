@@ -185,10 +185,16 @@ Needs the dev and prod stacks applied (step 3) and the environments from step 5.
    **`heartbeat-build-deploy`**, folder **`\app`**. **Run** it once and **Permit** `sc-learning-deploy-dev`,
    `sc-learning-deploy-prod` and both environments.
 
-Check the result, then run the function once by hand (*Function App → WriteHeartbeat → Code + Test → Test/Run*):
+Check the result, then run the function once by hand with the master key. Not from the portal: *Code + Test →
+Test/Run* answers `202`, but nothing shows (its live logs don't support `telemetryMode: OpenTelemetry`).
 
 ```sh
-az functionapp function list -n func-learning-heartbeat-dev-eus2 -g rg-learning-dev-eastus2 --query "[].name" -o tsv
+app=func-learning-heartbeat-dev-eus2 rg=rg-learning-dev-eastus2
+az functionapp function list -n "$app" -g "$rg" --query "[].name" -o tsv
+key=$(az functionapp keys list -n "$app" -g "$rg" --query masterKey -o tsv)
+curl -X POST "https://$app.azurewebsites.net/admin/functions/WriteHeartbeat" \
+  -H "x-functions-key: $key" -H "Content-Type: application/json" -d '{"input":""}'   # 202, runs at once
+unset key
 ```
 
 Its runs and logs are in Application Insights `appi-learning-heartbeat-<env>-eus2`:

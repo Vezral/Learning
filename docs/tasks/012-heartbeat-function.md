@@ -43,6 +43,11 @@ UTC+08:00 (01:00 UTC).
   mid-run (attempts 20 s apart, recovered once it was back).
 - **Local runs**: Azurite in `compose.yaml` for host storage; the connection string from `.env` (`just
   heartbeat-start`) or user secrets (F5), which Core Tools reads itself.
+- **The function app is an `azapi_resource`, not `azurerm_function_app_flex_consumption`**: azurerm always adds an
+  `AzureWebJobsStorage` connection string (empty key with identity auth), which the host prefers over the identity
+  settings. With azapi the app settings are exactly the declared list.
+- **CORS for `https://portal.azure.com`** so the portal can call the admin endpoint; its *Test/Run* still doesn't
+  work with OpenTelemetry mode, so manual runs use `curl`.
 - **A generic `templates/function-deploy.yml`** (`config-zip`, then wait for the function list) on the existing
   `app-<env>-eastus2` environments: prod reuses its approval, and the deploy identity gets only Website Contributor
   on the app.
@@ -69,11 +74,12 @@ UTC+08:00 (01:00 UTC).
   - [x] `tests/Heartbeat.IntegrationTests`; all 30 tests pass.
   - [x] `heartbeat.tf`, providers, migration job settings; `terraform validate` passes for dev and prod.
   - [x] `heartbeat-build-deploy` + `templates/function-deploy.yml`; `api-build-push` excludes the function.
-  - [ ] `Program.cs`: the Azure Monitor exporter signs in with `AZURE_CLIENT_ID` (hands-on).
-  - [ ] Push; `terraform-infra` dev then prod (Storage, Insights, Web providers registered; check for a storage 403).
-  - [ ] `api-build-push` → `api-deploy`: migrate log runs `0002_CreateHeartbeatTable.sql` and
-    `0002_HeartbeatUser.sql` for `Heartbeat` (re-run if it ran before the dev apply).
-  - [ ] Register `heartbeat-build-deploy` (`infra/README.md` step 6); deploy dev, then prod.
+  - [x] `Program.cs`: the Azure Monitor exporter signs in with `AZURE_CLIENT_ID` (hands-on).
+  - [x] Push; `terraform-infra` dev then prod (providers registered; no storage 403: `storage_use_azuread` was
+    enough).
+  - [x] `api-build-push` → `api-deploy`: both ran `0002_CreateHeartbeatTable.sql` but skipped
+    `0002_HeartbeatUser.sql` (they migrated before the applies); fixed by the re-run below.
+  - [x] Register `heartbeat-build-deploy` (`infra/README.md` step 6); deploy dev, then prod.
     - [x] First dev deploy: the zip was accepted and `WriteHeartbeat` listed, but `config-zip` failed with "Failed
       to fetch host key". `azurerm_function_app_flex_consumption` had added `AzureWebJobsStorage` (a connection string
       with an empty key); the host prefers it over the identity settings, so it couldn't reach host storage (keys,
@@ -84,10 +90,23 @@ UTC+08:00 (01:00 UTC).
     - [x] Manual run (admin endpoint, master key): telemetry arrives; first attempt timed out on the paused database,
       the rest failed `Login failed`: `api-deploy` had migrated dev and prod before their applies, skipping
       `0002_HeartbeatUser.sql`.
-    - [ ] Re-run `api-deploy` (creates the heartbeat users), then run the function again.
-    - [ ] Portal *Code + Test*: needs CORS for `https://portal.azure.com` (added to `siteConfig`); push and apply.
-  - [ ] Run once from the portal: a row in the database, traces in Application Insights.
-  - [ ] Next day: a 01:00 UTC row without a manual run.
+    - [x] Re-run `api-deploy` (creates the heartbeat users), then run the function again.
+      - [x] dev: `Wrote heartbeat 9b2def38-…` in Application Insights, 2 s after the trigger (database awake).
+      - [x] prod: `Wrote heartbeat 22838760-…`, invocation succeeded in 1.4 s on the first attempt; the idle
+        instance was drained 2 minutes later (scale to zero).
+    - [x] Portal *Code + Test*: needs CORS for `https://portal.azure.com` (added to `siteConfig`); push and apply.
+    - [x] Portal *Test/Run* with `_master` answers `202`, then no invocation or trace. Reproduced with `curl` only by
+      adding the portal's `#azfunclivelogssessionid` header (live log streaming, which the portal doesn't support
+      with `telemetryMode: OpenTelemetry`); without it the same call runs every time (other bodies, lowercase
+      name, browser and portal headers, unsampled `traceparent` all fine). Whether the portal's run executed
+      without telemetry is unconfirmed. Manual runs use `curl` with the master key (`infra/README.md`).
+    - [x] Rotated the dev master key (pasted into a chat while debugging): `az functionapp keys set` and the ARM
+      `host/default/masterKey` route return `Not Found` on Flex; the host's `POST /admin/host/keys/_master` worked
+      (old key now `401`).
+  - [x] Run once by hand (`curl`, not the portal; see above): `Wrote heartbeat <id>` in Application Insights in dev
+    and prod (the id comes from the inserted row's `OUTPUT`).
+  - [ ] Next day (2026-12-09): a 01:00 UTC run in dev and prod without a manual trigger, in Application Insights;
+    expect a first attempt timing out on the paused database and a retry 20 s later succeeding.
 
 ## Verification
 
