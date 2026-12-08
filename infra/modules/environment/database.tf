@@ -151,12 +151,12 @@ resource "azurerm_container_app_job" "migrate" {
 
       # The app's database user (Migrations/Permissions).
       env {
-        name  = "AppIdentity__Name"
+        name  = "Identities__App__Name"
         value = azurerm_user_assigned_identity.app.name
       }
 
       env {
-        name  = "AppIdentity__ClientId"
+        name  = "Identities__App__ClientId"
         value = azurerm_user_assigned_identity.app.client_id
       }
     }

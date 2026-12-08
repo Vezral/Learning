@@ -1,12 +1,11 @@
 using DbUp;
 using DbUp.Engine;
-using DbUp.Helpers;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Migrations;
 
 // Applies Schema/*.sql once each (journaled in dbo.SchemaVersions), then DevData/*.sql into a new database (local
-// only), then Permissions/*.sql on every run (Azure only). With ExportDevData=<folder>, exports the data instead.
+// only), then the database users (DatabaseUsers) on every run. With ExportDevData=<folder>, exports the data instead.
 
 var config = new ConfigurationBuilder()
     .AddUserSecrets<Program>(optional: true)
@@ -17,8 +16,6 @@ var config = new ConfigurationBuilder()
 var connectionString = config.GetConnectionString("Database")
     ?? throw new InvalidOperationException("Set ConnectionStrings:Database.");
 var exportDevData = config["ExportDevData"];
-var appIdentityName = config["AppIdentity:Name"];
-var appIdentityClientId = config["AppIdentity:ClientId"];
 
 // Local only: Terraform creates the Azure databases.
 if (config.GetValue<bool>("EnsureDatabase"))
@@ -54,22 +51,7 @@ if (config.GetValue<bool>("LoadDevData"))
     }
 }
 
-if (string.IsNullOrEmpty(appIdentityName) || string.IsNullOrEmpty(appIdentityClientId))
-{
-    Console.WriteLine("AppIdentity:Name / AppIdentity:ClientId not set: skipping database users.");
-    return 0;
-}
-
-var permissions = DeployChanges.To
-    .SqlDatabase(connectionString)
-    .WithScriptsEmbeddedInAssembly(typeof(Program).Assembly, name => name.Contains(".Permissions."))
-    .JournalTo(new NullJournal())
-    .WithVariable("AppIdentityName", appIdentityName)
-    .WithVariable("AppIdentityClientId", appIdentityClientId)
-    .LogToConsole()
-    .Build();
-
-return Succeeded(permissions.PerformUpgrade()) ? 0 : 1;
+return DatabaseUsers.Apply(connectionString, config) ? 0 : 1;
 
 static bool Succeeded(DatabaseUpgradeResult result)
 {

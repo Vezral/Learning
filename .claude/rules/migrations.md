@@ -10,9 +10,12 @@ job `caj-learning-migrate-<env>-eus2`, signed in as the migrate identity (the SQ
 `api-deploy` before each app update.
 
 - `Schema/*.sql` run once each, in name order (journal `dbo.SchemaVersions`, by embedded resource name).
-- `Permissions/*.sql` run every time (idempotent) and create the app identity's database user
-  (`CREATE USER … WITH SID = <client ID>, TYPE = E`) with `db_datareader` + `db_datawriter` only (no DDL): no Graph
-  permissions, no manual SQL step.
+- `Permissions/NNNN_<Key>User.sql` run every time (idempotent), each creating the database user of one managed
+  identity (`CREATE USER … WITH SID = <client ID>, TYPE = E`) with only the rights it needs (the app:
+  `db_datareader` + `db_datawriter`, no DDL): no Graph permissions, no manual SQL step. `DatabaseUsers` runs each
+  with `$IdentityName$` / `$IdentityClientId$` from `Identities:<Key>:Name` / `ClientId` (the job's
+  `Identities__<Key>__*` in `modules/environment/database.tf`) and skips one whose identity isn't set; a script
+  name that doesn't match the pattern fails the run. A new identity: a new script and two settings, no code change.
 - `DevData/<schema>.<table>.sql`: local development data, one `INSERT` per row. Loaded (parents first, one
   transaction) only with `LoadDevData` and only into a **new** database (no schema script journaled before this run),
   so an existing local database is never touched: `just docker-reset-db` gets a fresh copy. Exported from a local
@@ -21,8 +24,8 @@ job `caj-learning-migrate-<env>-eus2`, signed in as the migrate identity (the SQ
 - `DevData` is also what `GetEndpointsTests` (Api.IntegrationTests) snapshots: a new export changes those snapshots.
 - `DatabaseSchema`: tables, columns, primary and foreign keys, parents first (DevData's load order).
 - Config: `ConnectionStrings:Database`, `EnsureDatabase` and `LoadDevData` (local only, `compose.yaml`),
-  `ExportDevData` (`just db-export-dev-data`), `AppIdentity:Name` / `AppIdentity:ClientId` (Azure only; without them
-  the permissions step is skipped).
+  `ExportDevData` (`just db-export-dev-data`), `Identities:<Key>:Name` / `ClientId` (Azure only; without them that
+  identity's permissions script is skipped).
 
 ## Rules
 
