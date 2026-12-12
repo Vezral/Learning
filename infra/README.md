@@ -203,6 +203,15 @@ Its runs and logs are in Application Insights `appi-learning-heartbeat-<env>-eus
 traces | where message startswith "Wrote heartbeat" | order by timestamp desc
 ```
 
+Send one through the queue with the API, then check that the queue is empty (`activeMessageCount` and
+`deadLetterMessageCount` 0):
+
+```sh
+fqdn=$(az containerapp show -n ca-learning-api-dev-eus2 -g "$rg" --query properties.configuration.ingress.fqdn -o tsv)
+curl -X POST "https://$fqdn/heartbeats"   # 202 {"messageId":"…"}, in the function's "Wrote heartbeat" log
+az servicebus queue show -n heartbeats --namespace-name sbns-learning-dev-eus2 -g "$rg" --query countDetails
+```
+
 To roll back, *Run pipeline* on `heartbeat-build-deploy` with an older commit.
 
 ## Database

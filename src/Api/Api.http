@@ -36,3 +36,8 @@ Content-Type: application/json
 DELETE {{Api_HostAddress}}/tasks/{{taskId}}
 
 ###
+
+# Sends a heartbeat request to the queue; the heartbeat function (just heartbeat-start) writes the row.
+POST {{Api_HostAddress}}/heartbeats
+
+###

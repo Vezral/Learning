@@ -35,3 +35,9 @@ ASP.NET Core (.NET 10) minimal API. `Dockerfile` builds with the repo root as co
   Endpoints take `IAppDbContext`, not `AppDbContext`.
 - Connection string `ConnectionStrings:Database`: the `sa` login locally (Compose environment variable, or user
   secrets for `dotnet run`), the app's managed identity in Azure (set by Terraform).
+- **Service Bus**: one `ServiceBusClient` from the `ServiceBus` section (`AddAzureClients` → `AddServiceBusClient(
+  GetSection(…))`, never a `ConnectionStrings` entry: Azure has no keys): the emulator's `connectionString` locally
+  (`appsettings.Development.json`, Compose), `fullyQualifiedNamespace` + `credential` + `clientId` in Azure (set by
+  Terraform). A singleton `ServiceBusSender` per queue, taken by endpoints as a parameter; nothing connects before the
+  first send. `POST /heartbeats` (`Features/Heartbeats`) sends `HeartbeatRequest` as JSON with `BinaryData`'s
+  default options (PascalCase, as the function reads it), `ContentType` and its own `MessageId`, and returns `202`.

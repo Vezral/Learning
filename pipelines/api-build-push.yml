@@ -19,6 +19,7 @@ trigger:
       - Directory.Build.props
       - Directory.Packages.props
       - Learning.slnx
+      - compose/servicebus-emulator.json # the queues of HeartbeatEndpointsTests' emulator
       - pipelines/api-build-push.yml
       - pipelines/vars
     # Functions ship through their own pipelines (heartbeat-build-deploy).

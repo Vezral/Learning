@@ -25,10 +25,13 @@ one). `tests/Directory.Build.props` imports the root one, so tests have the same
   with the `compose.yaml` image; each project registers it as an assembly fixture in `Fixtures/AssemblyFixtures.cs`);
   **each test class gets its own database**: `CreateMigratedDatabase()` (production schema, `SchemaMigrator`), or
   `CreateEmptyDatabase()` for tests of the migrations themselves. In Api tests, take `ApiFactory` as a class fixture
-  (`IClassFixture<ApiFactory>`). For an empty database per test, implement
-  `IAsyncLifetime` on the test class and call `factory.ResetDatabaseAsync()` in `InitializeAsync` (Respawn: deletes
-  every row in foreign key order, keeping `DatabaseSchema.SystemTables`, i.e. the DbUp journal; a new
-  system table goes in `DatabaseSchema.SystemTables`, in Migrations). Then a test can assert exact results.
+  (`IClassFixture<ApiFactory>`); for an endpoint that sends to Service Bus, `ServiceBusApiFactory` instead: `ApiFactory`
+  plus its own emulator (compose.yaml's image, keep both on the same pin; the queues from
+  `compose/servicebus-emulator.json`), whose `ServiceBusConnectionString` lets the test receive what was sent. For an
+  empty database per test, implement `IAsyncLifetime` on the test class and call `factory.ResetDatabaseAsync()` in
+  `InitializeAsync` (Respawn: deletes every row in foreign key order, keeping `DatabaseSchema.SystemTables`, i.e. the
+  DbUp journal; a new system table goes in `DatabaseSchema.SystemTables`, in Migrations). Then a test can assert exact
+  results.
 - **Each test inserts the minimal rows it needs** (through the API, like `TaskEndpointsTests`), never the dev data:
   dev data changes with features and would make assertions depend on it. Only `GetEndpointsTests` uses it.
 - **Assert only with Shouldly** (`value.ShouldBe(…)`, global `using Shouldly`), never xUnit's `Assert` (banned in

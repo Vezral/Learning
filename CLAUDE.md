@@ -41,7 +41,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 - **One subscription only** (free trial): shared, dev and prod live in it, isolated by resource group, all applied by
   `sc-learning-terraform`. Ideally each would be its own subscription with its own Terraform identity.
 - dev and prod each have their own state, `terraform-infra-<env>` approval, deploy identity, Container App and
-  heartbeat function app (eastus2, both scale to zero) and Azure SQL free-offer database. They **share** one
+  heartbeat function app (eastus2, both scale to zero), Service Bus namespace (Basic, Entra ID only) and Azure SQL
+  free-offer database. They **share** one
   Container Apps environment and Log Analytics workspace per region (quota) and one ACR: build once, deploy the same
   `<YYYYMMDD>.<n>` tag (or function zip) to dev, then to prod after approval.
 
@@ -50,7 +51,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 - `src/Api/` — ASP.NET Core (.NET 10) API, by feature. `src/Migrations/` — DbUp schema migrations (own image) and
   local dev data (`DevData/`).
   `src/Analyzers/` — the repo's own Roslyn rules, run in every project's build. `src/Functions/<App>/` — Azure
-  Functions apps (.NET isolated worker, Flex Consumption): `Heartbeat` writes a row to `dbo.Heartbeat` daily.
+  Functions apps (.NET isolated worker, Flex Consumption): `Heartbeat` writes a row to `dbo.Heartbeat` daily, and for
+  each message the API's `POST /heartbeats` puts on a Service Bus queue.
 - `tests/` — xUnit v3: `Api.Tests` (unit), `Api.IntegrationTests`, `Migrations.IntegrationTests` and
   `Heartbeat.IntegrationTests` (real SQL Server via Testcontainers, shared fixture in the `Testing.SqlServer`
   library); one project per kind and `src/` project. `global.json` pins the SDK (10.0.403, `latestFeature`; the
@@ -62,7 +64,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 - `pipelines/` — `terraform-infra`, `api-build-push`, `api-deploy`, `heartbeat-build-deploy`; `templates/`; `vars/`.
 - `justfile` — local commands, grouped by what they act on (`docker-*`, `db-*`, `heartbeat-*`).
 - `compose.yaml` — local stack: SQL Server (`sql-data` volume, `sa` password from the gitignored `.env`), Azurite (the
-  functions' host storage), one-off `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` +
+  functions' host storage), the Service Bus emulator (queues in `compose/servicebus-emulator.json`, stored in that
+  SQL Server), one-off `migrations`, `api` on http://localhost:9000 (HTTP only). `compose.debug.yaml` +
   *Containers: .NET Launch* debug the API container. Functions run outside it with Core Tools (`func`), debugged
   with *Attach to .NET Functions*.
 - `Directory.Build.props` — shared .NET properties (target framework, nullable, implicit usings, code style enforced
@@ -74,7 +77,7 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 ## Tasks
 
 - **Live:** bootstrap, the shared platform, dev and prod (Task CRUD on Azure SQL, and the daily heartbeat function),
-  all applied and deployed by the pipelines.
+  all applied and deployed by the pipelines. **In progress:** task 013, heartbeats through a Service Bus queue.
 - **When starting, continuing or checking the progress of a task**, read `docs/tasks/`: `backlog.md` (not started),
   `NNN-<slug>.md` (one per task, with its status) and `README.md` (how to start and finish one, with the template).
   Otherwise don't load them.

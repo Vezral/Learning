@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Respawn" />
+    <PackageReference Include="Testcontainers.ServiceBus" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,6 +16,12 @@
   <!-- preEnumerateTheories: each GET endpoint is its own test in Test Explorer before it runs. -->
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The local stack's emulator queues, for ServiceBusApiFactory. -->
+  <ItemGroup>
+    <None Include="..\..\compose\servicebus-emulator.json" Link="servicebus-emulator.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The harness (Fixtures/) is used by every test. -->

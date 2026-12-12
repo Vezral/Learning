@@ -1,7 +1,9 @@
 using Api.Common;
 using Api.Infrastructure;
+using Azure.Messaging.ServiceBus;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Azure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -30,6 +32,16 @@ builder.Services.Scan(scan => scan
     .AddClasses(publicOnly: false)
     .AsMatchingInterface()
     .WithScopedLifetime());
+
+var heartbeatQueue = builder.Configuration["HeartbeatQueue"]
+    ?? throw new InvalidOperationException("Set HeartbeatQueue.");
+// The emulator's connection string locally; in Azure the namespace and the app identity (set by Terraform).
+builder.Services.AddAzureClients(clients =>
+{
+    clients.AddServiceBusClient(builder.Configuration.GetSection("ServiceBus"));
+    clients.AddClient<ServiceBusSender, ServiceBusClientOptions>(
+        (_, _, services) => services.GetRequiredService<ServiceBusClient>().CreateSender(heartbeatQueue));
+});
 
 var app = builder.Build();
 

@@ -15,7 +15,7 @@ public class WriteHeartbeatTests(SqlServerFixture sql)
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Database"] = connectionString })
             .Build();
-        var function = new WriteHeartbeat(configuration, NullLogger<WriteHeartbeat>.Instance);
+        var function = new WriteHeartbeat(new HeartbeatWriter(configuration), NullLogger<WriteHeartbeat>.Instance);
 
         await function.Run(new TimerInfo(), TestContext.Current.CancellationToken);
 

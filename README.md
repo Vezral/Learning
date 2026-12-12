@@ -9,7 +9,7 @@ To run the app locally:
 
 | Tool | Used for |
 | --- | --- |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | SQL Server, Azurite, migrations and the API in Docker Compose; the integration tests |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop/) | SQL Server, Azurite, the Service Bus emulator, migrations and the API in Docker Compose; the integration tests |
 | [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Building, testing, `dotnet format`, running outside the containers |
 | [VS Code](https://code.visualstudio.com/) with the recommended extensions (`.vscode/extensions.json`) | Editing, debugging, `src/Api/Api.http` |
 | [Git](https://git-scm.com/) (on Windows, with Git Bash) | Cloning; the shell commands in the READMEs |
@@ -58,7 +58,7 @@ To change it later, run `just docker-reset-db`.
 ### Starting the stack
 
 ```sh
-just docker-up          # SQL Server, Azurite, migrations, then the API on http://localhost:9000
+just docker-up          # SQL Server, Azurite, Service Bus emulator, migrations, then the API on http://localhost:9000
 just docker-logs        # follow the API's logs; `just docker-logs migrations` for another service
 just docker-down        # stop; keeps the database
 just docker-reset-db    # delete the database and start again
@@ -122,7 +122,7 @@ dotnet user-secrets --project src/Migrations set EnsureDatabase true
 dotnet user-secrets --project src/Migrations set LoadDevData true
 dotnet user-secrets --project src/Api set ConnectionStrings:Database "$cs"
 
-docker compose up -d --wait sql
+docker compose up -d --wait sql servicebus
 dotnet run --project src/Migrations
 dotnet run --project src/Api           # http://localhost:5126 (set Api_HostAddress in src/Api/Api.http)
 ```
@@ -136,6 +136,9 @@ database:
 just heartbeat-start
 ```
 
+`POST /heartbeats` (`src/Api/Api.http`) queues a heartbeat on the local Service Bus emulator; the function writes its
+row.
+
 To debug it in VS Code, store the connection string once, then run **Attach to .NET Functions**:
 
 ```sh
@@ -145,7 +148,7 @@ dotnet user-secrets --project src/Functions/Heartbeat set ConnectionStrings:Data
 
 ## Running the tests
 
-Docker must be running: the integration tests start their own SQL Server container.
+Docker must be running: the integration tests start their own SQL Server and Service Bus emulator containers.
 
 ```sh
 dotnet test                                      # all tests

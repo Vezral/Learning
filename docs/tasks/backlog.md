@@ -11,7 +11,8 @@ here.
   `sdk:10.0.403` to match `global.json`, `aspnet:10.0`, `runtime:10.0`), the migration job's placeholder
   `k8se/quickstart-jobs:latest` (`modules/environment/database.tf`) and `vmImage: ubuntu-latest` in the pipelines. Not `api:latest` in
   `modules/app-region` (the deliberate first revision). Already pinned: NuGet (`Directory.Packages.props`), the SDK
-  (`global.json`), Terraform providers (lock files). For the checks: Dependabot doesn't run on Azure Repos; Renovate
+  (`global.json`), Terraform providers (lock files), the Service Bus emulator (`compose.yaml` and
+  `ServiceBusApiFactory`, keep both on the same pin). For the checks: Dependabot doesn't run on Azure Repos; Renovate
   does (self-hosted, a scheduled pipeline) and covers NuGet with Central Package Management, Dockerfiles, Compose,
   `global.json` and Terraform, opening a PR per update. A lighter alternative is a scheduled pipeline that fails on
   `dotnet list package --outdated`.
@@ -44,6 +45,10 @@ here.
   `rg-learning-tfstate` (bootstrap), or the state in its own subscription.
 
 ## Later
+
+- **Microsoft.Data.SqlClient 7** (with `Microsoft.Data.SqlClient.Extensions.Azure` for Entra ID auth), then the latest
+  Azure.Identity, Azure.Messaging.ServiceBus and Microsoft.Extensions.Azure, held back today by SqlClient 6.1's
+  Azure.Identity 1.17 (`CS0433`, task 013).
 
 - **Let the heartbeat's first attempt wait out the database resuming**: two attempts a day fail with `Connection
   Timeout Expired` (SqlClient's 15 s default) while the free-offer database resumes (~1 minute), then the third

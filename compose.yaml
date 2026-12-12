@@ -1,5 +1,5 @@
-# Local development stack (README.md, "Running the app locally"): SQL Server, the migrations (run once per `up`) and
-# the API at http://localhost:9000. The database lives in the sql-data volume, so it survives `docker compose down`
+# Local development stack (README.md, "Running the app locally"): SQL Server, the migrations (run once per `up`), the
+# API at http://localhost:9000, and Azurite and the Service Bus emulator for the heartbeat function. The database lives in the sql-data volume, so it survives `docker compose down`
 # (add -v to start from scratch).
 # The sa password comes from the gitignored .env next to this file, created from .env.template.
 # Debugging from VS Code adds compose.debug.yaml ("Containers: .NET Launch").
@@ -51,11 +51,15 @@ services:
       <<: *database
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
+      # The emulator by its service name; its key is the fixed, documented one (not a secret).
+      ServiceBus__connectionString: Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;
     ports:
       - "9000:8080"
     depends_on:
       migrations:
         condition: service_completed_successfully
+      servicebus:
+        condition: service_started
 
   # Local stand-in for Azure Storage: host storage of the heartbeat function (src/Functions/Heartbeat,
   # AzureWebJobsStorage=UseDevelopmentStorage=true in its local.settings.json).
@@ -67,6 +71,23 @@ services:
       - "10002:10002" # Table
     volumes:
       - azurite-data:/data
+
+  # Local stand-in for Azure Service Bus: the heartbeats queue (compose/servicebus-emulator.json) the API sends to and
+  # the heartbeat function receives from. Keeps its messages in the sql service's SQL Server.
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.1
+    environment:
+      ACCEPT_EULA: "Y"
+      SQL_SERVER: sql
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    ports:
+      - "5672:5672" # AMQP
+      - "5300:5300" # Management and /health
+    volumes:
+      - ./compose/servicebus-emulator.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+    depends_on:
+      sql:
+        condition: service_healthy
 
 volumes:
   sql-data:

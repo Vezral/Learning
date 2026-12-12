@@ -9,8 +9,13 @@
   </PropertyGroup>
 
   <ItemGroup Label="Api">
+    <!-- 7.20.x and Microsoft.Extensions.Azure 1.13.x: newer ones need an Azure.Core (1.61+) that has its own
+         ManagedIdentityCredential, which clashes with Azure.Identity 1.17 (SqlClient 6.1's; CS0433). -->
+    <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.20.1" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.14" />
+    <!-- AddAzureClients: the ServiceBus client from configuration (connection string or managed identity). -->
+    <PackageVersion Include="Microsoft.Extensions.Azure" Version="1.13.1" />
     <PackageVersion Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.24.2-preview.1" />
     <PackageVersion Include="Scrutor" Version="7.0.0" />
   </ItemGroup>
@@ -36,6 +41,7 @@
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.7.0" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
+    <PackageVersion Include="Microsoft.Azure.Functions.Worker.Extensions.ServiceBus" Version="5.24.0" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Extensions.Timer" Version="4.3.1" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.OpenTelemetry" Version="1.2.0" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Sdk" Version="2.0.7" />
@@ -52,7 +58,9 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.0.0" />
     <PackageVersion Include="Respawn" Version="7.0.0" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
-    <PackageVersion Include="Testcontainers.MsSql" Version="4.16.0" />
+    <!-- Same version for every Testcontainers module. -->
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.ServiceBus" Version="4.17.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
     <!-- Same version as xunit.v3: the test support libraries (tests/Testing.*). -->
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.2" />

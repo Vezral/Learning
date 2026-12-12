@@ -14,7 +14,7 @@ local-database := "Server=localhost,1433;Database=Learning;User Id=sa;Password="
 default:
     @just --list
 
-# Start SQL Server, Azurite, the migrations, then the API on http://localhost:9000
+# Start SQL Server, Azurite, the Service Bus emulator, the migrations, then the API on http://localhost:9000
 [group('docker')]
 docker-up:
     docker compose up -d --build
