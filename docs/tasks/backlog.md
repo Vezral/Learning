@@ -36,8 +36,20 @@ here.
   SQL shows as `dependencies` under each request (Application map), and that one regional Application Insights per
   environment suits a second region. Also consider the JSON console formatter (`Logging__Console__FormatterName=json`)
   so the console logs left over are one row per entry.
+- **Protect the state store from the Terraform identity's Contributor role** (found in task 012): the deny-list keeps
+  Storage data roles from it, but Contributor still allows `Microsoft.Storage/storageAccounts/write` and `listKeys`
+  (re-enable shared-key access on the state account and read `tfstate-bootstrap` with the key) and `moveResources`
+  (move the account into a vended group, where it may grant itself Storage Blob Data Owner). Both need a compromised
+  pipeline plus an approved apply. Fix: Azure Policy denies on `allowSharedKeyAccess` and on resource moves for
+  `rg-learning-tfstate` (bootstrap), or the state in its own subscription.
 
 ## Later
+
+- **Let the heartbeat's first attempt wait out the database resuming**: two attempts a day fail with `Connection
+  Timeout Expired` (SqlClient's 15 s default) while the free-offer database resumes (~1 minute), then the third
+  succeeds. `Connect Timeout=60` (or more) in its connection string (`modules/environment`) would likely make the
+  first attempt succeed and drop the daily failures and exceptions from Application Insights; the retries stay for
+  longer resumes.
 
 - **southeastasia** once the subscription allows more Container Apps environments: extend `app_locations`
   (`infra/variables.tf`), `locations` (`infra/modules/environment`) and the regions in `pipelines/api-deploy.yml`.

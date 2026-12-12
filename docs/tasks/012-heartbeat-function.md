@@ -1,7 +1,7 @@
 # 012: Heartbeat Azure Function
 
 - **Started:** 2026-12-08
-- **Status:** in progress
+- **Status:** done (2026-12-12)
 
 ## Goal
 
@@ -105,10 +105,23 @@ UTC+08:00 (01:00 UTC).
       (old key now `401`).
   - [x] Run once by hand (`curl`, not the portal; see above): `Wrote heartbeat <id>` in Application Insights in dev
     and prod (the id comes from the inserted row's `OUTPUT`).
-  - [ ] Next day (2026-12-09): a 01:00 UTC run in dev and prod without a manual trigger, in Application Insights;
-    expect a first attempt timing out on the paused database and a retry 20 s later succeeding.
+  - [x] Scheduled runs 2026-12-09 to 12-12 (checked 2026-12-12 in `log-learning-eus2`, `AppRequests`/`AppTraces`):
+    every day in dev and prod, the 01:00:00 UTC trigger fired, and exactly one `Wrote heartbeat <id>` followed. The
+    paused database takes about a minute to resume, so usually two attempts fail (`Connection Timeout Expired`
+    after ~15 s, the SqlClient default) and the third succeeds at 01:01:09 in ~1 s. On dev's first day, the second
+    attempt succeeded. That leaves 3 of the 5 retries unused.
+- [x] Clean plans for the azapi app: declare the `hidden-link: /app-insights-resource-id` tag the portal adds, and
+  send the plan ID as `serverfarms` (Azure's casing; azapi compares body strings exactly).
 
 ## Verification
+
+- Locally: rows written every minute against compose's SQL Server and Azurite; stopping SQL Server mid-run showed
+  the retries 20 s apart, recovering once it was back. `Heartbeat.IntegrationTests` with the other suites: 30 pass.
+- Deployed by `heartbeat-build-deploy` to dev, then prod after approval; a manual `curl` run with the master key
+  logged `Wrote heartbeat <id>` in each environment's `appi-learning-heartbeat-<env>-eus2`.
+- Unattended, 2026-12-09 to 12-12, in both environments: the 01:00:00 UTC trigger fired every day and wrote exactly
+  one row (`Wrote heartbeat <id>` in `AppTraces`, the attempts in `AppRequests` of `log-learning-eus2`), usually on
+  the third attempt at 01:01:09 after two 15 s connection timeouts while the database resumed.
 
 ## Notes
 
@@ -118,4 +131,6 @@ UTC+08:00 (01:00 UTC).
   It could also move the state account into a vended group (`moveResources` is in Contributor) and grant itself Storage
   Blob Data Owner there. Both need a compromised pipeline plus an approved apply. Fixes: an Azure Policy deny on
   `allowSharedKeyAccess` and on resource moves for `rg-learning-tfstate`, or the state in its own subscription.
-  Copy to `backlog.md` when finishing.
+  Copied to `backlog.md`.
+- **The daily run logs two failures before it succeeds** (connection timeouts while the paused database resumes).
+  Copied to `backlog.md`.
