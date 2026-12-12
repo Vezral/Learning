@@ -8,7 +8,8 @@ provider "azurerm" {
 
   resource_provider_registrations = "none"
   resource_providers_to_register = [
-    "Microsoft.App", "Microsoft.Insights", "Microsoft.ManagedIdentity", "Microsoft.Sql", "Microsoft.Storage", "Microsoft.Web",
+    "Microsoft.App", "Microsoft.Insights", "Microsoft.ManagedIdentity", "Microsoft.ServiceBus", "Microsoft.Sql", "Microsoft.Storage",
+    "Microsoft.Web",
   ]
 }
 

@@ -34,6 +34,11 @@ variable "identity_id" {
   type        = string
 }
 
+variable "identity_client_id" {
+  description = "Client ID of that identity, for clients that sign in with it (Service Bus)."
+  type        = string
+}
+
 variable "acr_login_server" {
   description = "Login server of the shared ACR."
   type        = string
@@ -51,5 +56,15 @@ variable "max_replicas" {
 
 variable "database_connection_string" {
   description = "ADO.NET connection string of the environment's database, signed in as the app identity. No secret."
+  type        = string
+}
+
+variable "service_bus_namespace" {
+  description = "Fully qualified name of the environment's Service Bus namespace (<name>.servicebus.windows.net)."
+  type        = string
+}
+
+variable "heartbeat_queue" {
+  description = "Name of the queue the API sends heartbeat requests to."
   type        = string
 }

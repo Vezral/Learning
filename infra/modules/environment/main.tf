@@ -69,11 +69,15 @@ module "app" {
   container_app_environment = data.azurerm_container_app_environment.shared[each.key]
   location_short            = local.location_short[each.key]
   identity_id               = azurerm_user_assigned_identity.app.id
+  identity_client_id        = azurerm_user_assigned_identity.app.client_id
   acr_login_server          = data.azurerm_container_registry.shared.login_server
   # Every region uses the one database (database.tf) as the app identity.
   database_connection_string = "${local.database_connection};User Id=${azurerm_user_assigned_identity.app.client_id}"
-  min_replicas               = var.min_replicas
-  max_replicas               = var.max_replicas
+  # And sends to the one heartbeats queue (service-bus.tf).
+  service_bus_namespace = local.service_bus_namespace
+  heartbeat_queue       = azurerm_servicebus_queue.heartbeats.name
+  min_replicas          = var.min_replicas
+  max_replicas          = var.max_replicas
 
   # The first revision pulls api:latest; without AcrPull it never becomes ready.
   depends_on = [azurerm_role_assignment.app_acr_pull]

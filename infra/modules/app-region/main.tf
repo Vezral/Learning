@@ -44,6 +44,27 @@ resource "azurerm_container_app" "api" {
         name  = "ConnectionStrings__Database"
         value = var.database_connection_string
       }
+
+      # Read by the API's AddServiceBusClient as the ServiceBus section: the app identity, no key.
+      env {
+        name  = "ServiceBus__fullyQualifiedNamespace"
+        value = var.service_bus_namespace
+      }
+
+      env {
+        name  = "ServiceBus__credential"
+        value = "managedidentity"
+      }
+
+      env {
+        name  = "ServiceBus__clientId"
+        value = var.identity_client_id
+      }
+
+      env {
+        name  = "HeartbeatQueue"
+        value = var.heartbeat_queue
+      }
     }
   }
 

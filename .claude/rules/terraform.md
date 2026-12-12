@@ -35,9 +35,13 @@ Terraform for Azure. The runbook (manual steps, in order) is `infra/README.md`. 
   shared workspace (Entra ingestion only, Monitoring Metrics Publisher), FC1 plan and
   `func-learning-heartbeat-<env>-eus2`; the deploy identity gets Website Contributor on it (code owned by
   `heartbeat-build-deploy`).
+  `service-bus.tf`: in the same group, the Basic namespace `sbns-learning-<env>-eus2` (local auth off: Entra ID only)
+  and its `heartbeats` queue; on the queue, Azure Service Bus Data Sender for the app identity and Data Receiver for
+  the heartbeat identity. Both apps get the same `ServiceBus__fullyQualifiedNamespace/__credential/__clientId`
+  settings plus `HeartbeatQueue`.
 - `modules/app-region/` — the API Container App `ca-learning-api-<env>-<eus2|sea>` in the region's shared
   environment. Image set once (`api:latest`), then owned by `api-deploy` (`ignore_changes`).
-  `ConnectionStrings__Database` (app identity, no secret) is an environment variable.
+  `ConnectionStrings__Database` (app identity, no secret) and the Service Bus settings are environment variables.
 
 `infra` and the environment stacks run only through `terraform-infra`; local runs are break-glass
 (`infra/README.md`).

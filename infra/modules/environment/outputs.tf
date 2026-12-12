@@ -30,3 +30,7 @@ output "heartbeat_function_app_name" {
 output "heartbeat_resource_group_name" {
   value = local.heartbeat_resource_group.name
 }
+
+output "service_bus_namespace_name" {
+  value = azurerm_servicebus_namespace.this.name
+}

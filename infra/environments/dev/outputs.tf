@@ -29,3 +29,7 @@ output "heartbeat_function_app_name" {
 output "heartbeat_resource_group_name" {
   value = module.environment.heartbeat_resource_group_name
 }
+
+output "service_bus_namespace_name" {
+  value = module.environment.service_bus_namespace_name
+}

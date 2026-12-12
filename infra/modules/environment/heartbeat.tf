@@ -94,6 +94,11 @@ locals {
     ConnectionStrings__Database = "${local.database_connection};User Id=${azurerm_user_assigned_identity.heartbeat.client_id}"
     # 01:00 UTC = 09:00 UTC+08:00. Always UTC: Linux plans ignore WEBSITE_TIME_ZONE.
     HeartbeatSchedule = "0 0 1 * * *"
+    # The Service Bus trigger's connection (Connection = "ServiceBus"), signed in as this identity (service-bus.tf).
+    ServiceBus__fullyQualifiedNamespace = local.service_bus_namespace
+    ServiceBus__credential              = "managedidentity"
+    ServiceBus__clientId                = azurerm_user_assigned_identity.heartbeat.client_id
+    HeartbeatQueue                      = azurerm_servicebus_queue.heartbeats.name
   }
 }
 
@@ -154,8 +159,8 @@ resource "azapi_resource" "heartbeat" {
     }
   }
 
-  # The host can't start without its storage.
-  depends_on = [azurerm_role_assignment.heartbeat_storage]
+  # The host can't start without its storage; the Service Bus trigger can't listen without its role.
+  depends_on = [azurerm_role_assignment.heartbeat_storage, azurerm_role_assignment.heartbeat_heartbeats_receiver]
 }
 
 # Deployments sign in with Entra ID (sc-<prefix>-deploy-<env>), never a publishing password.
