@@ -76,8 +76,8 @@ is easy in the portal is set up by hand and documented in `infra/README.md`.
 
 ## Tasks
 
-- **Live:** bootstrap, the shared platform, dev and prod (Task CRUD on Azure SQL, and the daily heartbeat function),
-  all applied and deployed by the pipelines. **In progress:** task 013, heartbeats through a Service Bus queue.
+- **Live:** bootstrap, the shared platform, dev and prod (Task CRUD on Azure SQL, the daily heartbeat function, and
+  heartbeats requested through the API and a Service Bus queue), all applied and deployed by the pipelines.
 - **When starting, continuing or checking the progress of a task**, read `docs/tasks/`: `backlog.md` (not started),
   `NNN-<slug>.md` (one per task, with its status) and `README.md` (how to start and finish one, with the template).
   Otherwise don't load them.

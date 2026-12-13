@@ -50,11 +50,12 @@ here.
   Azure.Identity, Azure.Messaging.ServiceBus and Microsoft.Extensions.Azure, held back today by SqlClient 6.1's
   Azure.Identity 1.17 (`CS0433`, task 013).
 
-- **Let the heartbeat's first attempt wait out the database resuming**: two attempts a day fail with `Connection
-  Timeout Expired` (SqlClient's 15 s default) while the free-offer database resumes (~1 minute), then the third
-  succeeds. `Connect Timeout=60` (or more) in its connection string (`modules/environment`) would likely make the
-  first attempt succeed and drop the daily failures and exceptions from Application Insights; the retries stay for
-  longer resumes.
+- **Let the heartbeat functions' first attempt wait out the database resuming**: while the free-offer database resumes
+  (~1 minute), SqlClient's 15 s default connect timeout fails the timer twice a day before its third attempt succeeds,
+  and the queue function three deliveries (Service Bus redelivers at once, so 4 of the 10 deliveries before
+  dead-lettering; task 013). `Connect Timeout=60` (or more) in their connection string (`modules/environment`) would
+  likely make the first attempt succeed, drop the daily failures and exceptions from Application Insights, and widen
+  the queue's margin; the retries stay for longer resumes.
 
 - **southeastasia** once the subscription allows more Container Apps environments: extend `app_locations`
   (`infra/variables.tf`), `locations` (`infra/modules/environment`) and the regions in `pipelines/api-deploy.yml`.

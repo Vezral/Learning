@@ -1,7 +1,7 @@
 # 013: Service Bus queue for heartbeats
 
 - **Started:** 2026-12-12
-- **Status:** in progress
+- **Status:** done (2026-12-13)
 
 ## Goal
 
@@ -18,8 +18,8 @@ exercise, one step at a time in chat.
   (`local.heartbeat_location`); every region's API sends to it, as they share the one database. Queue `heartbeats`,
   10 deliveries before dead-lettering (default). Local (SAS) auth disabled: Entra ID only.
 - **Data roles on the queue only**: *Azure Service Bus Data Sender* for the API identity, *Azure Service Bus Data
-  Receiver* for the heartbeat identity (neither on bootstrap's deny-list). Check that Flex Consumption scales from
-  zero on a message with Receiver only; if not, Data Owner, and record why.
+  Receiver* for the heartbeat identity (neither on bootstrap's deny-list). Receiver is enough for Flex Consumption to
+  scale from zero on the queue (checked after 9 idle hours), so no Data Owner.
 - **One `ServiceBus` setting shape for both apps**: in Azure `ServiceBus__fullyQualifiedNamespace`,
   `ServiceBus__credential=managedidentity`, `ServiceBus__clientId`; locally the emulator's connection string (its
   documented fixed key, not a secret). The Functions trigger (`Connection = "ServiceBus"`) and
@@ -38,13 +38,13 @@ exercise, one step at a time in chat.
 
 ## Steps
 
-- [ ] Commit 1, infra: `service-bus.tf` (namespace, queue, roles), heartbeat app settings, API env vars
+- [x] Commit 1, infra: `service-bus.tf` (namespace, queue, roles), heartbeat app settings, API env vars
   (`app-region`), outputs, docs.
   - [x] `terraform validate` for dev and prod; both namespace names available (`CheckNameAvailability`).
-  - [ ] Pushed with commit 2 (both at the end); `terraform-infra` dev then prod: only additions and the env var/app
-    setting changes, nothing destroyed; `disableLocalAuth: true`. Apply before the code deploys finish, or re-run
+  - [x] Pushed with commit 2 (both at the end); `terraform-infra` dev then prod, plans reviewed and approved by hand;
+    `disableLocalAuth: true`. Apply before the code deploys finish, or re-run
     them after (the 012 lesson: `api-deploy` migrated before the apply).
-- [ ] Commit 2, local setup, C# (hands-on), tests, docs. Each step brings the setup it needs (prepared and checked
+- [x] Commit 2, local setup, C# (hands-on), tests, docs. Each step brings the setup it needs (prepared and checked
   once, then taken out until its step):
   - [x] Step 1 (hands-on): `HeartbeatWriter` shared by the functions, registered in `Program.cs`; tests updated.
     Refactored afterwards: the functions take `IHeartbeatWriter` (registered as `HeartbeatWriter`).
@@ -62,11 +62,27 @@ exercise, one step at a time in chat.
     offline (not SQL Server: the emulator stores its data there) 10 failed deliveries in seconds, then dead-lettered.
   - [x] Docs: README, `infra/README.md` (send through the API, queue counts), rules (api, functions, tests,
     terraform), CLAUDE.md, backlog (emulator pin, SqlClient 7 follow-up).
-  - [ ] Push; `api-build-push` → `api-deploy`, `heartbeat-build-deploy`, dev then prod.
-  - [ ] In Azure: `POST /heartbeats` → 202, `WriteQueuedHeartbeat` and `Wrote heartbeat <id>` in Application Insights,
-    queue counts 0 active, 0 dead-lettered; the next timer run still succeeds.
+  - [x] Push; `api-build-push` → `api-deploy`, `heartbeat-build-deploy`, dev then prod.
+  - [x] In Azure: `POST /heartbeats` → 202, `Wrote heartbeat <id> for message <id>` in Application Insights, queue
+    counts 0 active, 0 dead-lettered; scale from zero; the next timer run still succeeds (Verification).
 
 ## Verification
+
+- dev (2026-12-12): namespace Basic, `disableLocalAuth: true`, TLS 1.2; the API (`20261212.1`) has the four Service Bus
+  env vars and the function app both functions and settings. `POST /heartbeats` → `202` in 2.6 s (message
+  `21775a54-…`); 13 s later `ServiceBusProcessor.ProcessMessage` succeeded (882 ms) and logged `Wrote heartbeat
+  ef8f66c8-… for message 21775a54-… (…, delivery 1)`; queue 0 active, 0 dead-lettered. The run is named after the
+  SDK's span, not `WriteQueuedHeartbeat`: search for the log. The app may have been warm from the deploy.
+- prod (2026-12-12): the same settings (own heartbeat identity), `POST /heartbeats` → `202` in 2.1 s (message
+  `96ec1f84-…`); 11 s later processed (936 ms), `Wrote heartbeat 021294fc-… for message 96ec1f84-… (…, delivery 1)`;
+  queue 0 active, 0 dead-lettered.
+- Scale from zero and a paused database (2026-12-13, after ~9 idle hours): in both environments the function started
+  within seconds of the message (Receiver role only); deliveries 1–3 failed with `Connection Timeout Expired` (15 s
+  each, redelivered at once) while the database resumed, delivery 4 wrote the row (`Wrote heartbeat … (…, delivery
+  4)`, ~1 minute after the request); queues 0 active, 0 dead-lettered. The API's own first response took 26 s (its
+  Container App starting from zero).
+- Timer through `IHeartbeatWriter` (2026-12-13 01:00 UTC): dev and prod each wrote one row on the third attempt, as
+  before the refactor.
 
 ## Notes
 
@@ -77,3 +93,5 @@ exercise, one step at a time in chat.
 - **Emulator 2.0.1**: the Learn page's Compose example (mssql/server backing it, `SQL_SERVER`, `MSSQL_SA_PASSWORD`,
   `ACCEPT_EULA`) works with the stack's `sql` service (it adds `SbGatewayDatabase` and
   `SbMessageContainerDatabase00001` there); `/health` on port 5300.
+- **A paused database uses 4 of the 10 deliveries**: no delay between deliveries, so the budget covers ~2.5 minutes of
+  15 s timeouts. Copied to `backlog.md` (the longer connect timeout, now for both functions).

@@ -23,7 +23,9 @@ Dapper, a singleton registered in `Program.cs`).
   emulator's connection string locally, `ServiceBus__fullyQualifiedNamespace/__credential/__clientId` in Azure. The
   host completes a message on success and abandons it on an exception; Service Bus redelivers it at once (no delay)
   until `max_delivery_count` (10), then dead-letters it. Retry policies (`[FixedDelayRetry]`) don't apply to Service
-  Bus triggers in the isolated worker. Delivery is at least once: a duplicate writes one more row.
+  Bus triggers in the isolated worker. Delivery is at least once: a duplicate writes one more row. A paused database
+  costs about 4 deliveries (15 s connect timeouts). Application Insights names each run
+  `ServiceBusProcessor.ProcessMessage`, not the function: search for the `Wrote heartbeat … for message …` log.
 - **Timer schedules are UTC in Azure**: Linux plans ignore `WEBSITE_TIME_ZONE`, and Core Tools uses the machine's
   local time zone. Each run leaves a lock and a schedule record in host storage (Azurite locally); a missed run fires
   once at start-up with `IsPastDue`.
